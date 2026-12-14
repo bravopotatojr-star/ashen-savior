@@ -185,3 +185,8 @@ body { display: block; }
 #credits-roll .cr-copy { margin-top: calc(var(--s) * 16px); color: #8c806a; font-size: 0.8em; }
 #credits-skip { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(var(--s) * 2px) calc(var(--s) * 4px); text-align: right; background: #000; font-size: 0.7em; color: #8c806a; }
 #credits-skip:empty { display: none; }
+/* D-226: the whole roll is one canvas drawn at 1 game px, shown at the whole-number scale */
+#credits-roll .cr-canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* D-227 start: 「Tap to Start / 눌러서 시작」 blinking like an arcade attract screen, then the two logos (pixel canvases) */
+#splash .tap { display: flex; flex-direction: column; align-items: center; gap: calc(var(--s) * 6px); animation: blink 1.1s steps(2) infinite; }
+.px-img { display: block; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; }

@@ -230,3 +230,20 @@ swing, hit, clang, die, hurt, levelup(낮은 종), heal(숨소리·심장), pick
 - 16/32/48은 512에서 굵게(팽창) 그린 뒤 축소, 16·32는 마른 붓 틈 없음. 앱 아이콘은 붓 질감 유지. maskable-512는 글자 72% 축소, 안전 원(반지름 40%) 밖 내용 0px.
 - 소셜 1280x640: ashen = V3 `cg/title.png` 정수 x2 nearest(680x510); amigos = test_02 `남미_분위기.png` 게임 화면 일부(HUD·안내 글 영역 잘라냄, 원본 안 바꿈); studio = 로고(한지색 재채색) + 불씨 빛.
 - 놓은 곳: `C:/Users/USER/Desktop/games/publish/icons/`(전체), `game_v3/`(favicon-32.png·favicon.ico·apple-touch-icon-180.png; index.html 연결은 오케스트레이터). 근거 `wp/D-224/stage/compare_r2.png`·`proof_r4.png`·`social_r4.png`.
+
+## D-225 스튜디오 로고 「Gamjas」 (이미지 담당, 2026-12-14)
+- 글자는 글꼴만: Kaushan Script(OFL) 「Gamjas」, 비교안 C의 「감자」는 East Sea Dokdo(OFL). AI 글자 없음. OFL 사본을 `publish/icons/gamjas/`에 같이 둠.
+- 감자 표시: 붓 감자 덩어리(극좌표 노이즈 윤곽 + D-222 `brushify` 가장자리), 빛 왼쪽 위. 색: 몸 #d29648, 밝은 면 #f2c976, 그늘 #935c2e, 눈 #5a371c. 불씨(#ff8a2a) 대신 금빛 흙색이라 Genius 숯과 같은 계열이면서 구별됨.
+- 비교 3안(`wp/D-225/stage/logo_compare_r1·r2.png`): A 감자가 j의 점, B 감자가 s 끝 마침점(숯 불씨 자리), C B + 작은 「감자」. 협의회(ART/LORE 자리, 응답 없어 이미지 담당 대리 판단) **A 선택**: 감자가 글자의 일부라 위트가 있고 140px 폭에서도 보임, B는 Genius 숯 로고와 너무 같은 구조, C는 작은 크기에서 한글이 뭉개짐.
+- 아이콘 3안(`icon_compare_r1·r2.png`, `icon_big_r*.png`): G+감자 / 감자 안에 먹색 G / 감+감자. **P(감자 타일 + 먹색 G) 선택**: 16px에서 유일하게 형태가 읽힘. 16/32는 굵게, 눈·마른 붓 틈 없음.
+- 스크립트 `docs/council/wp/D-225/make_gamjas.py` (`compare`/`build`, D-221 `make_logo.py`·D-224 `make_icons.py` 재사용), seed 2251, 서버 `~/claude-gpu-mcp/in/council/D-225/`. maskable 안전 원 밖 내용 0px. 파비콘 색 수 16:202 / 32:511 / 48:719(반투명 가장자리 포함).
+- 놓은 곳 `C:/Users/USER/Desktop/games/publish/icons/gamjas/`: logo_gamjas.png(먹 바탕 2502x1154), logo_gamjas_paper.png(한지 바탕), logo_gamjas_transparent.png(한지색 글자, 어두운 사이트용), logo_gamjas_transparent_ink.png(먹 글자, 밝은 바탕용), favicon-16/32/48.png, favicon.ico, apple-touch-icon-180.png, icon-192.png, icon-512.png, maskable-512.png, social_gamjas.png(1280x640). 근거 `wp/D-225/stage/proof_final.png`.
+
+## D-226 크레딧 음악 (오디오 담당, 2026-12-14)
+- `bgm/credits.mp3` (새 파일, V3만): ACE-Step 1.5, seed 226, 72초 생성 → 69.80초, 66 BPM, D 단조 → 끝 D 장 화음. 첼로·현·무언 합창, 타악기 없음(결말 B도 0초부터). −18.3 LUFS-I, TP −6.0 dBTP, DC 0, 44.1 kHz 2ch 192k. MD5 a6d865b7480a947e14f494113ba34988. 후보 5개 비교·측정은 `docs/council/wp/D-226/music.md`. 스테이징 `gw_event/assets/bgm/credits*.{wav,mp3}`.
+
+## D-227 사운드 로고 (오디오 담당, 2026-12-14)
+- `sfx/logo_gamjas.mp3` 2.00 s: Qwen3-TTS 여성 밝은 노래 「Gaaam-jas!」(voice 디자인, seed 227) + MOSS 차임(gamjas_chime_2, seed 228) 0.85 s부터. 단기 최대 −16.3 LUFS, TP −2.8. MD5 dc6ee8e9…
+- `sfx/logo_genius_sut.mp3` 1.05 s: MOSS 붓 휙(brush_swish_b_2, seed 301) + 불씨 톡(ember_pop_2, seed 228) 0.43 s. 순간 최대 −15.9 LUFS, TP −1.4. MD5 17bc1cad…
+- 둘 다 44.1 kHz 2ch 192k, publish/sounds/에도 같은 파일. 후보·측정 `docs/council/wp/D-227/sound.md`.
+- `sfx/intro_gamjas.mp3` (D-228) 3.35 s: 150 BPM 금관·합창 베드(ACE-Step seed 228) + 팀파니 8분·16분 가속(MOSS) + 롤 + 2800 ms 히트(금관·합창 + D-227 「Gam-jas!」 목소리 2.4배속) + 2900 ms 차임. −16.2 LUFS-I, TP −4.0. MD5 c3c7e07e…. 기록 `docs/council/wp/D-228/intro_audio.md`.

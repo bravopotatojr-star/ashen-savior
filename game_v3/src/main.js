@@ -10,6 +10,8 @@ import * as M from "./mood.js";
 import * as GW from "./gwevent.js";
 import * as CM from "./cheolmissile.js"; // the reward magic after the plaza win (DESIGN_ADD 5, EV-W3)
 import { storyVoice, preloadStoryVoice } from "./storyvoice.js"; // AU-5 story voices (D-127 3: 11 core lines)
+import * as TF from "./creditfont.js"; // D-226 credits lettering
+const { loadHeadingFont, headingBitmap, lineBox } = TF;
 import { frameOf, stride } from "./anim3.js"; // WP-13 lane 2: NPC idle/walk frames
 
 const SAVE_KEY = "ashen-savior-save-v1", META_KEY = "ashen-savior-meta-v1";
@@ -405,59 +407,229 @@ function logoHtml() {
   return LOGO.img ? `<img class="logo-img" src="${LOGO_SRC}" alt="Genius 숯" style="width:calc(var(--s) * ${LOGO.w}px);height:calc(var(--s) * ${LOGO.h}px)">`
     : `<div class="logo-txt">Genius 숯<b>.</b></div>`;
 }
-// D-222: the production splash before the title (~1.5 s, any key / button / tap skips; the audio unlock listeners stay as they are)
-function splash() {
+// D-227/D-228: the start. 「Tap to Start / 눌러서 시작」 (blinking) -> the Gamjas studio intro (intro/gamjas-intro.js, D-228;
+// the D-227 baked logo only if that script is missing) -> Genius 숯 logo + its sound -> title. No music until the title.
+// The first press (key, click, tap; a pad button too) also unlocks the audio (boot's listeners run first), so both sounds
+// play; any later press jumps to the title. The assets keep loading behind it.
+const GAMJAS_SRC = "assets/img/ui/logo_gamjas_transparent.png";
+// bake the big logo once into game pixels: cropped to its ink, scaled to `w` px wide, alpha cut to 1 bit (shown pixelated)
+function bakeLogo(im, w) {
+  const sw = im.naturalWidth, sh = im.naturalHeight, c0 = document.createElement("canvas");
+  c0.width = sw; c0.height = sh;
+  const g0 = c0.getContext("2d"); g0.drawImage(im, 0, 0);
+  const d0 = g0.getImageData(0, 0, sw, sh).data;
+  let x0 = sw, y0 = sh, x1 = -1, y1 = -1;
+  for (let y = 0; y < sh; y += 2) for (let x = 0; x < sw; x += 2) if (d0[(y * sw + x) * 4 + 3] > 64) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, h = Math.round((ch * w) / cw);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(im, x0, y0, cw, ch, 0, 0, w, h);
+  const id = g.getImageData(0, 0, w, h), d = id.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
+  g.putImageData(id, 0, 0);
+  return c;
+}
+const gamjasReady = window.GamjasIntro ? Promise.resolve(null) : new Promise((r) => { const im = new Image(); im.onload = () => r(bakeLogo(im, 200)); im.onerror = () => r(null); im.src = GAMJAS_SRC; });
+function pixelLine(s, scale, col) { // a line of the credits pixel font as a canvas at game px
+  const b = TF.lineBox(s), c = document.createElement("canvas");
+  c.width = TF.textWidth(s) * scale; c.height = (b.bot - b.top) * scale;
+  TF.drawText(c.getContext("2d"), s, 0, -b.top * scale, col, false, scale);
+  return c;
+}
+const asGame = (c) => { c.className = "px-img"; c.style.width = `calc(var(--s) * ${c.width}px)`; c.style.height = `calc(var(--s) * ${c.height}px)`; return c; };
+function startScreen() {
   return new Promise((res) => {
     const el = document.createElement("div");
     el.id = "splash";
-    el.innerHTML = `<div class="in">${logoHtml()}</div>`;
     $("wrap").appendChild(el);
-    let done = false;
+    const tap = document.createElement("div");
+    tap.className = "tap";
+    tap.append(asGame(pixelLine("Tap to Start", 2, "#c4a052")), asGame(pixelLine("눌러서 시작", 1, "#a89a80")));
+    el.append(tap);
+    let stage = 0, done = false, lastPress = -1e9, timer = 0;
+    const log = (ev) => { const L = window.__startLog; if (L) L.push({ ev, t: +(performance.now() / 1000).toFixed(3), ctx: audio.ctx ? audio.ctx.state : null }); };
+    const wait = (s) => new Promise((r) => { timer = setTimeout(r, s * 1000); });
+    const show = (node, secs) => {
+      const d = document.createElement("div");
+      d.className = "in"; d.style.animationDuration = secs + "s";
+      d.append(node); el.replaceChildren(d);
+    };
     const end = () => {
       if (done) return; done = true;
-      el.remove(); game.splash = null; clearTimeout(tm);
-      removeEventListener("keydown", end); removeEventListener("pointerdown", end);
+      clearTimeout(timer);
+      removeEventListener("keydown", press); removeEventListener("pointerdown", press);
+      el.remove(); game.splash = null;
+      log("start_end");
       res();
     };
-    const tm = setTimeout(end, 1500);
-    addEventListener("keydown", end); addEventListener("pointerdown", end);
-    game.splash = end; // a pad button: seen in step() through input.pressed
+    const press = (e) => {
+      if (e && e.repeat) return;
+      const now = performance.now();
+      if (now - lastPress < 300) return; // a key arrives through both the listener and step(): count it once
+      lastPress = now;
+      if (window.GamjasIntro && window.GamjasIntro.active) return; // D-228: the intro handles its own skip
+      if (stage === 0) { stage = 1; log("start_press"); el.replaceChildren(); logos(); } else end();
+    };
+    async function logos() {
+      const GI = window.GamjasIntro;
+      if (GI) {
+        // D-228: the shared Gamjas studio intro takes the Gamjas step. play() starts its sound inside this same press (no
+        // await before it); it picks full / short (seen in the last 7 days) / reduced (prefers-reduced-motion) by itself,
+        // blocks keys, pointer and touch while it runs (our pad reading pauses on GamjasIntro.active), and a press skips it
+        const gp = GI.play({ base: "intro/", pixel: { w: W, h: H }, muted: !audio.bgmOn });
+        log("gamjas_intro");
+        const mode = await gp;
+        log("gamjas_intro_end " + mode);
+        if (done) return;
+      } else {
+        // fallback when the intro script is missing: the D-227 baked logo
+        const gj = await gamjasReady;
+        show(gj ? asGame(gj) : pixelLine("Gamjas", 3, "#ece0c4"), 2.2);
+        log("logo_gamjas");
+        await wait(2.2);
+        if (done) return;
+      }
+      // the Genius 숯 logo sound was decoded on the first press (audio.early)
+      if (audio.early) await Promise.race([audio.early, new Promise((r) => setTimeout(r, 600))]);
+      if (done) return;
+      const sd = Math.max(1.8, ((audio.buffers.sfx_logo_genius_sut || {}).duration || 0) + 0.4);
+      const sut = document.createElement("div"); sut.innerHTML = logoHtml();
+      show(sut.firstElementChild, sd);
+      sfx("logo_genius_sut"); log("logo_genius_sut");
+      await wait(sd);
+      end();
+    }
+    addEventListener("keydown", press); addEventListener("pointerdown", press);
+    game.splash = press; // a pad button: seen in step() through input.pressed
+    log("start_screen");
   });
 }
-const CREDITS = [
-  ["logo"],
-  ["one head", "Production: Genius 숯"],
-  ["gap"],
-  ["title", "재의 구원자", "ASHEN SAVIOR"],
-  ["gap"],
-  ["sec", "기획·연출", "Direction & Design"], ["row", "감독 협의회", "Directors' Council"],
-  ["sec", "그림", "Art"], ["row", "이미지 담당", "Image Lane"],
-  ["sec", "소리·음악", "Sound & Music"], ["row", "오디오 담당", "Audio Lane"],
-  ["sec", "음성 (영어)", "Voices (English)"], ["row", "오디오 담당", "Audio Lane"],
-  ["sec", "프로그래밍", "Programming"], ["row", "코드 레인", "Code Lane"],
-  ["sec", "도구", "Tools"], ["row", "로컬 AI 그림·음성·음악 생성", "Local AI image, voice & music generation"], ["row", "AI 코딩 도우미 Claude", "AI coding assistant Claude"],
-  ["gap"], ["gap"],
-  ["end", "재의 구원자", "ASHEN SAVIOR"],
-  ["end2", "감사합니다", "Thank you for playing"],
-  ["one copy", "© Genius 숯"],
+// D-226: the credits text and order are docs/council/credits_draft.md (English; the last lines Korean · English).
+// Drawn once into one 320-px-wide canvas (creditfont.js): Kaushan Script headings, the game's own pixel font for names,
+// monospace rows for the dotted tables. kinds: logo | gap n | h heading | t text (dim) | mono [lines] | end | copy
+const AGENTS = [ // the draft's relative indentation kept
+  "Tater Prime ...... Orchestrator",
+  "",
+  "Directors' Council",
+  "  Russet ............ Chair",
+  "  Yukon ............. Art Director",
+  "  Fingerling ........ Character Design",
+  "  Hash .............. Animation Director",
+  "  Gratin ............ Mise-en-scène",
+  "  Mash .............. Game Feel & UX",
+  "  Rösti ............. Game Design",
+  "  Gnocchi ........... Technical Director",
+  "  Peeler ............ Quality Assurance",
+  "  Sprout ............ Lore",
+  "  Sizzle ............ Sound Director",
+  "  Starch ............ Docs & Rating",
+  "",
+  "Animation Directors",
+  "  Tempo Tot ......... Timing",
+  "  Jacket ............ Acting & Faces",
+  "  Smash ............. Action & Impact",
+  "  Wedge ............. Layout & Camera",
+  "  Ember Skin ........ Color & Lighting",
+  "",
+  "Chip · Crisp ...... Code Lanes (programming)",
+  "Brush Bud · Ink Eye · Sketch Tot", // too wide for 320 px on one row: names, then the role under the leaders
+  "             ...... Image Lanes (art & animation)",
+  "Croon ............. Audio Lane (sound, music & voice)",
 ];
-const CREDITS_SECS = 47, CREDITS_HOLD = 3, CREDITS_FF = 6;
+const MODELS = [
+  "Images & Animation .......... FLUX.2 klein 4B",
+  "Music ....................... ACE-Step",
+  "Voice ....................... Qwen3-TTS",
+  "Sound Effects ............... MOSS-SoundEffect v2",
+  "Sound Search ................ CLAP",
+  "Speech Check ................ Whisper large-v3-turbo",
+];
+const CREDITS = [
+  ["logo"], ["gap", 14],
+  ["h", "Production"], ["t", "Genius 숯"],
+  ["h", "Director"], ["t", "Small Potato"],
+  ["h", "Support"], ["t", "Big Potato"],
+  ["h", "Development"], ["t", "Claude (Anthropic) · Claude Opus 5.5"],
+  ["h", "Agents"], ["t", "(all Claude Opus 5.5)", 1], ["gap", 6], ["mono", AGENTS],
+  ["h", "Skills"], ["t", "game-assets"],
+  ["h", "AI Models"], ["mono", MODELS], ["gap", 2], ["t", "All models run locally on an RTX 3070 (potato-gpu)", 1],
+  ["h", "Fonts"], ["t", "East Sea Dokdo · Kaushan Script · Nanum Brush Script"], ["t", "(SIL Open Font License 1.1)", 1],
+  ["t", "Pixel lettering drawn for this game", 1],
+  ["gap", 100], // nothing but the closing block on screen when the roll stops
+  ["end", "재의 구원자 · ASHEN SAVIOR"], ["gap", 14],
+  ["t", "감사합니다 · Thank you for playing"], ["gap", 14],
+  ["copy", "© Genius 숯"],
+];
+const CR_COL = { head: "#c4a052", name: "#ece0c4", dim: "#a89a80", lead: "#5e5444", role: "#b8aa8c", sub: "#c4a052", copy: "#8c806a" };
+// build the roll canvas; returns { canvas, endTop, endBot } in game px
+async function buildCredits() {
+  await Promise.all([loadHeadingFont(), logoReady]);
+  const ops = []; let y = 0;
+  const textLine = (s, col, scale = 1) => {
+    const b = lineBox(s), w = TF.textWidth(s) * scale, x = Math.round((W - w) / 2), cy = y - b.top * scale;
+    ops.push((g) => TF.drawText(g, s, x, cy, col, false, scale));
+    y += (b.bot - b.top) * scale + 4;
+  };
+  let first = true, endTop = 0;
+  for (const [k, a, b] of CREDITS) {
+    if (k === "logo") {
+      if (LOGO.img) { const x = Math.round((W - LOGO.w) / 2), yy = y; ops.push((g) => g.drawImage(LOGO.img, x, yy, LOGO.w, LOGO.h)); y += LOGO.h; }
+      else textLine("Genius 숯", CR_COL.name, 2);
+    } else if (k === "gap") y += a;
+    else if (k === "h") {
+      if (!first) y += 16; // breathing room above each heading
+      const bm = headingBitmap(a, 20, CR_COL.head);
+      if (bm) { const x = Math.round((W - bm.width) / 2), yy = y; ops.push((g) => g.drawImage(bm, x, yy)); y += bm.height + 5; }
+      else textLine(a, CR_COL.head, 2);
+    } else if (k === "t") textLine(a, b ? CR_COL.dim : CR_COL.name);
+    else if (k === "mono") {
+      const wmax = Math.max(...a.map((s) => TF.textWidth(s, true))), x = Math.round((W - wmax) / 2);
+      for (const s of a) {
+        if (!s) { y += 5; continue; }
+        const m = s.match(/^(\s*)(.*?)( ?)(\.{3,})( )(.*)$/);
+        let col;
+        if (m) {
+          const n0 = m[1].length + m[2].length, l0 = n0 + m[3].length, l1 = l0 + m[4].length;
+          col = (i) => (i < n0 ? CR_COL.name : i < l1 ? CR_COL.lead : CR_COL.role);
+        } else col = /^(Directors' Council|Animation Directors)$/.test(s) ? CR_COL.sub : CR_COL.name;
+        const yy = y; ops.push((g) => TF.drawText(g, s, x, yy, col, true));
+        y += 11;
+      }
+    } else if (k === "end") {
+      endTop = y;
+      const ko = a.indexOf("·");
+      textLine(a, (i) => (i < ko ? CR_COL.name : CR_COL.head), 2);
+    } else if (k === "copy") textLine(a, CR_COL.copy);
+    first = false;
+  }
+  const endBot = y - 4;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = Math.ceil(y);
+  const g = c.getContext("2d");
+  for (const f of ops) f(g);
+  return { canvas: c, endTop, endBot };
+}
+// D-226 timing: the credits track (69.8 s, loop off) starts with a 2 s crossfade from the ending track; the roll stops with the
+// closing block mid-screen and 「© Genius 숯」 on the final chord (~65 s), then holds until the track has died away (~69.8 s)
+const CREDITS_SECS = 64.5, CREDITS_HOLD = 5, CREDITS_FF = 6;
 let creditsTouch = false;
+loadHeadingFont();
 function rollCredits() {
-  return new Promise((res) => {
+  return new Promise(async (res) => {
     const box = $("credits"), roll = $("credits-roll"), skip = $("credits-skip");
-    roll.innerHTML = CREDITS.map(([k, ko, en]) => k === "gap" ? `<div class="cr-gap"></div>`
-      : k === "logo" ? `<div class="cr-one cr-logo">${logoHtml()}</div>`
-      : k.startsWith("one ") ? `<div class="cr-one cr-${k.slice(4)}">${ko}</div>`
-      : `<div class="cr-${k}"><span class="ko">${ko}</span><span class="en">${en}</span></div>`).join("");
+    playBgm("credits", 2, { once: true });
+    const ac = audio.ctx && audio.ctx.state === "running" ? audio.ctx : null, t0 = ac ? ac.currentTime : 0; // the roll follows the track clock
+    const { canvas, endTop, endBot } = await buildCredits();
+    canvas.className = "cr-canvas";
+    canvas.style.width = `calc(var(--s) * ${canvas.width}px)`;
+    canvas.style.height = `calc(var(--s) * ${canvas.height}px)`;
+    roll.replaceChildren(canvas);
     const canSkip = !!loadMeta().creditsSeen;
     skip.textContent = canSkip ? "한 번 누르면 건너뜀 / Press to skip" : "";
     box.classList.remove("hidden");
     // in game px: start just below the screen, stop when the closing block sits mid-screen
-    const s0 = parseFloat(getComputedStyle($("wrap")).getPropertyValue("--s")) || 1;
-    const endEl = roll.querySelector(".cr-end");
-    const endMid = (endEl.offsetTop + (roll.scrollHeight - endEl.offsetTop) / 2) / s0;
-    const from = -H, to = Math.round(endMid - H / 2), speed = (to - from) / CREDITS_SECS;
+    const from = -H, to = Math.round((endTop + endBot) / 2 - H / 2), speed = (to - from) / CREDITS_SECS;
     let y = from, hold = 0, done = false;
     const put = () => { roll.style.transform = `translateY(calc(var(--s) * ${-Math.round(y)}px))`; };
     put();
@@ -476,8 +648,9 @@ function rollCredits() {
         if (canSkip && wasPressed("confirm")) return finish(true);
         const held = input.keys.has("attack") || input.keys.has("confirm") || !!input.pad.prev[0] || creditsTouch;
         const k = held ? CREDITS_FF : 1;
-        if (y < to) { y = Math.min(to, y + speed * dt * k); put(); }
-        else if ((hold += dt * k) >= CREDITS_HOLD) finish(false);
+        const ae = ac ? ac.currentTime - t0 : null; // seconds into the credits track (frame hitches do not drift the roll off the music)
+        if (y < to) { y = Math.min(to, y + speed * dt * k); if (ae != null) y = Math.max(y, Math.min(to, from + speed * ae)); put(); }
+        else if ((hold += dt * k) >= CREDITS_HOLD || (ae != null && ae >= CREDITS_SECS + CREDITS_HOLD)) finish(false);
       },
     };
     log({ ev: "credits_start", canSkip });
@@ -988,7 +1161,7 @@ function step(now) {
   game.shakeT = Math.max(0, game.shakeT - dt);
   game.flinchT = Math.max(0, game.flinchT - dt);
   game.msgCool -= dt;
-  if (game.splash && input.pressed.size) game.splash(); // D-222: a pad button skips the logo
+  if (game.splash && input.pressed.size) game.splash(); // D-222/D-227: a pad button starts / skips
   if (game.credits) game.credits.step(dt);
   else if (game.menu) game.menu.step();
   else if (game.dialog) stepDialog(dt);
@@ -1055,7 +1228,8 @@ async function boot() {
   addEventListener("keydown", unlock);
   addEventListener("pointerdown", unlock);
   requestAnimationFrame(frame);
-  const sp = logoReady.then(splash); // D-222: the logo plays while the assets load
+  if (window.GamjasIntro) window.GamjasIntro.preload({ base: "intro/" }); // D-228: the intro atlas loads from the start
+  const sp = logoReady.then(startScreen); // D-227 (was the D-222 splash): tap to start -> logos, while the assets load
   try {
     await loadAssets((k) => { $("loading").textContent = `불러오는 중… ${Math.round(k * 100)}%`; });
   } catch (e) {

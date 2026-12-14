@@ -202,6 +202,10 @@ const PAD = { 0: "attack", 1: "roll", 2: "interact", 3: "heavy", 5: "heavy", /* 
 function pollPad() {
   const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((x) => x && x.connected !== false) : [];
   if (!pads.length) { input.pad.prev = []; return null; }
+  if (window.GamjasIntro && window.GamjasIntro.active) { // D-228: the studio intro owns the inputs; a held button gives no press afterwards
+    const held = []; for (const p of pads) p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) held[i] = true; });
+    input.pad.prev = held; return null;
+  }
   const now = [];
   let x = 0, y = 0;
   for (const p of pads) {
@@ -266,7 +270,7 @@ export const audio = {
   bgmVol: 0.55, sfxVol: 0.55, ambVol: 0.5, // sfxVol 0.8 -> 0.55 (AU-2 r2: a main boss fight measured -14.2 LUFS, TP -0.96)
   uiVol: 0.5, voxVol: 1.0, bgmOn: localStorage.getItem("ashen-bgm-off") !== "1",
 };
-const BGM = ["title", "village", "dungeon", "forest", "tomb", "boss", "truth", "end_a", "end_b", "end_c"];
+const BGM = ["title", "village", "dungeon", "forest", "tomb", "boss", "truth", "end_a", "end_b", "end_c", "credits"]; // D-226: credits plays once (loop off)
 // every base name; name_2 / name_3 load too when the file exists (rotation, 7.3)
 const SFX = ["swing", "swing_mace", "hit", "clang", "die", "hurt", "levelup", "heal", "pickup", "pickup_herb", "bolt", "curse_bolt", "roar",
   "whistle", "kneel", "door", "step", "ui", "sting", "human_fall", "beast_fall", "hero_down", "fisher_struggle",
@@ -275,6 +279,9 @@ const SFX = ["swing", "swing_mace", "hit", "clang", "die", "hurt", "levelup", "h
   "hero_breath_low", "hero_breath_post", "hero_eff_atk", "hero_eff_cast", "hero_eff_hurt", "hero_eff_hurt_big", "hero_eff_roll", "hero_pickup_breath", "hero_wake",
   "step_dirt_1", "step_dirt_2", "step_dirt_3", "step_grass_1", "step_grass_2", "step_grass_3", "step_stone_1", "step_stone_2", "step_stone_3",
   "step_water_1", "step_water_2", "step_water_3", "step_wood_1", "step_wood_2", "step_wood_3"];
+// D-227: the start logo's sound - fetched at boot, decoded first when the audio starts (audio.early), before the rest
+const EARLY = ["logo_genius_sut"]; // D-228: the Gamjas sound now comes with the studio intro (intro/)
+const earlyBytes = EARLY.map((n) => fetch(`assets/sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
 const ROT = ["swing", "hit", "hero_eff_atk", "hero_eff_hurt"]; // names with _2/_3 siblings
 const PITCH = /^(swing|hit|step_|clang|bolt|gw_beam|gw_hit|gw_missile|cheol_impact)/; // +-3 % only these (7.3)
 const UI_SFX = new Set(["ui"]);
@@ -310,6 +317,9 @@ export async function initAudio() {
   audio.verb = ctx.createConvolver(); audio.verbSend = ctx.createGain(); audio.verbSend.gain.value = 0;
   audio.verb.buffer = makeImpulse(ctx, 1.0); audio.verbSend.connect(audio.verb); audio.verb.connect(audio.master);
   audio.sfxGain.connect(audio.verbSend); audio.voxGain.connect(audio.verbSend);
+  audio.early = Promise.all(EARLY.map(async (n, i) => {
+    try { const ab = await earlyBytes[i]; if (ab) audio.buffers["sfx_" + n] = await ctx.decodeAudioData(ab); } catch { /* missing: silent */ }
+  }));
   const load = async (path) => {
     try {
       const r = await fetch(path);
@@ -393,11 +403,12 @@ export function sfx(name, vol = 1, rate = 1, x) {
 
 // background music: a looped track crossfades its last 1.5 s into its own start (equal power), unless it is short
 const XF = 1.5;
-function startTrack(b, t, fadeIn, inCurve) {
+function startTrack(b, t, fadeIn, inCurve, once = false) {
   const ctx = audio.ctx, src = ctx.createBufferSource(), gain = ctx.createGain();
   const fader = ctx.createGain(); // D-174: room-change fades only on this node; the lap crossfade curves live on gain
   src.buffer = b; src.connect(gain); gain.connect(fader); fader.connect(audio.bgmGain);
   const tr = { src, gain, fader, b, timer: 0 };
+  if (once) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + Math.max(0.01, fadeIn)); src.start(t); return tr; } // D-226: no laps
   if (b.duration < XF * 4) { src.loop = true; gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); src.start(t); return tr; }
   // D-171 8: many tracks end on a fade into 1-2 s of near-silence; the loop runs from the first to the last audible sample (-50 dB)
   if (b._end == null) { // D-173 8-가: 50 ms windows, RMS >= -50 dBFS (one stray sample no longer counts)
@@ -424,7 +435,7 @@ function startTrack(b, t, fadeIn, inCurve) {
   }, Math.max(0, (next - ctx.currentTime - 2.5) * 1000)); // D-171 8: book the next lap 2.5 s early (late timers in hidden tabs)
   return tr;
 }
-export function playBgm(name, fade = 1.2) {
+export function playBgm(name, fade = 1.2, opt = {}) { // opt.once (D-226): play the track once, no loop
   if (!audio.ctx) { audio.pendingBgm = name; return; }
   if (audio.currentName === name) return;
   const b = audio.buffers["bgm_" + name];
@@ -441,7 +452,7 @@ export function playBgm(name, fade = 1.2) {
   }
   audio.currentName = name;
   if (!b) { audio.current = null; return; }
-  audio.current = startTrack(b, t, fade);
+  audio.current = startTrack(b, t, fade, null, !!opt.once);
   sndLog({ t: +t.toFixed(3), real: +(performance.now() / 1000).toFixed(3), name: "bgm_" + name, bus: "bgm", vol: 1, rate: 1, pan: 0 });
 }
 
