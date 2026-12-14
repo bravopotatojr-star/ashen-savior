@@ -223,3 +223,10 @@ swing, hit, clang, die, hurt, levelup(낮은 종), heal(숨소리·심장), pick
 - 받아쓰기(Whisper large-v3-turbo): 32/32 통과(WER 0, grey→gray 2줄만). 화자 유사도: 내레이터 평균 0.455 / 우두머리 평균 0.045(1초짜리 `endb_nolight`만 근소하게 역전, 짧아서 생긴 측정 잡음으로 봄).
 - 대응표(한국어 줄 → 파일, 영어 대사): `docs/council/wp/D-219/map.tsv`. 증거 `docs/council/wp/D-219/r1/`(asr_n, meas, norm, sim_*, d219_sheet.png). 원본 테이크 서버 `~/claude-gpu-mcp/out/20261214/d219_n_<1..32>.wav`.
 - 협의회 결정(일관성): 결말 C 마지막 줄도 내레이터 A로 `story_endc_sprout_n.mp3` 추가(같은 영어 대사, 복제 seed 1). 기존 `story_endc_sprout.mp3`는 남겨 둠. map.tsv에 같은 한국어 줄로 새 행 추가 — 코드 레인은 _n 쪽을 연결.
+
+## D-224 ④ 스튜디오 아이콘·소셜 카드 (이미지 담당, 2026-12-14)
+- 글자는 글꼴(OFL East Sea Dokdo 「숯」, Kaushan Script 영문)로만, AI 생성 없음. 스크립트 `docs/council/wp/D-224/make_icons.py`(`make_logo.py` D-222 재사용), seed 2241, 서버 `~/claude-gpu-mcp/in/council/D-224/`.
+- 협의회(ART) 선택: **먹 타일 + 한지색 글자 + 불씨 점**(#ff8a2a / 심 #ffd27a). 한지 타일은 16px에서 불씨가 묻혀 탈락. 먹 타일은 어두운 탭에서도 보이게 은은한 테두리(#4a403a).
+- 16/32/48은 512에서 굵게(팽창) 그린 뒤 축소, 16·32는 마른 붓 틈 없음. 앱 아이콘은 붓 질감 유지. maskable-512는 글자 72% 축소, 안전 원(반지름 40%) 밖 내용 0px.
+- 소셜 1280x640: ashen = V3 `cg/title.png` 정수 x2 nearest(680x510); amigos = test_02 `남미_분위기.png` 게임 화면 일부(HUD·안내 글 영역 잘라냄, 원본 안 바꿈); studio = 로고(한지색 재채색) + 불씨 빛.
+- 놓은 곳: `C:/Users/USER/Desktop/games/publish/icons/`(전체), `game_v3/`(favicon-32.png·favicon.ico·apple-touch-icon-180.png; index.html 연결은 오케스트레이터). 근거 `wp/D-224/stage/compare_r2.png`·`proof_r4.png`·`social_r4.png`.
