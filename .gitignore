@@ -3,6 +3,7 @@
 !/.gitignore
 !/README.md
 !/index.html
+!/.nojekyll
 !/readme/
 !/game_v1/
 !/game_v2/
