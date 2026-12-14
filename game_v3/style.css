@@ -87,6 +87,7 @@ body { display: block; }
   background: rgba(10, 8, 7, 0.55); padding: 0 calc(var(--s) * 4px);
 }
 #toast.show { opacity: 1; }
+#toast { z-index: 8; } /* D-247: the toast (「🔗 링크 복사됨」) shows over the title and pause menus too */
 
 #loading {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;

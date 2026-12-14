@@ -1173,11 +1173,12 @@ async function pauseMenu() {
   const vibOpt = canVibrate() && (isCoarse() || input.last === "touch");
   for (;;) {
     // D-241: 자동 넘김; D-244 ②: 새로 고침 (asks once)
-    const opts = [["go", "계속하기"], ["music", musicLabel()], ["text", textSizeLabel()], ["auto", autoLabel()], ...(vibOpt ? [["vib", vibLabel()]] : []), ["reload", RELOAD_LABEL], ["title", "타이틀로"]];
+    const opts = [["go", "계속하기"], ["music", musicLabel()], ["text", textSizeLabel()], ["auto", autoLabel()], ...(vibOpt ? [["vib", vibLabel()]] : []), ["share", SHARE_LABEL], ["reload", RELOAD_LABEL], ["title", "타이틀로"]]; // D-247: 공유하기
     i = await runMenu($("center-opts"), opts.map((o) => o[1]), i, { back: 0, menuKey: 0 });
     pick = opts[i][0];
     if (pick === "music") toggleMusic(); else if (pick === "text") toggleTextSize(); else if (pick === "auto") toggleAuto();
     else if (pick === "vib") { setVibrate(!vib.on); if (vib.on) buzz(40); }
+    else if (pick === "share") await shareGame(); // D-247
     else if (pick === "reload") {
       $("center-text").innerHTML = `<div class="p-title">${RELOAD_LABEL}</div><div class="p-help">${RELOAD_ASK}</div>`;
       const yes = await runMenu($("center-opts"), ["아니요", "예, 다시 불러오기"], 0, { back: 0, menuKey: 0 });
@@ -1231,13 +1232,14 @@ async function titleScreen() {
   // D-233 ⑥: the text size can be set before playing (the toggle keeps the menu open); D-238 ③: so can the app install
   for (;;) {
     const inst = canOfferInstall();
-    const list = [...opts, textSizeLabel(), autoLabel(), ...(inst ? [INSTALL_LABEL] : [])]; // D-241: 자동 넘김 before the first line plays
+    const list = [...opts, textSizeLabel(), autoLabel(), SHARE_LABEL, ...(inst ? [INSTALL_LABEL] : [])]; // D-241: 자동 넘김 before the first line plays; D-247: 공유하기
     const pr = runMenu($("title-opts"), list, i ?? 0);
     if (inst && WANT_INSTALL) { const bs = $("title-opts").querySelectorAll("button"); if (bs[list.length - 1]) bs[list.length - 1].classList.add("hot"); }
     i = await pr;
     if (i === opts.length) toggleTextSize();
     else if (i === opts.length + 1) toggleAuto();
-    else if (inst && i === opts.length + 2) await installApp();
+    else if (i === opts.length + 2) await shareGame(); // D-247
+    else if (inst && i === opts.length + 3) await installApp();
     else break;
   }
   $("title").classList.add("hidden");
@@ -1279,6 +1281,37 @@ async function installApp() {
     return;
   }
   if (isIOS()) await installGuide(IOS_GUIDE);
+}
+// D-247: 「📤 공유하기」 (title and pause menus) - a home-screen app has no browser share button. The phone's own share sheet
+// where there is one, else the link goes to the clipboard with 「🔗 링크 복사됨」. Both need a user gesture: a pad press has
+// none, so it asks for a tap (as the install item does). A cancel in the share sheet does nothing.
+const SHARE_LABEL = "📤 공유하기";
+const SHARE = {
+  title: "재의 구원자 · Ashen Savior",
+  text: "기억을 잃고 재의 제단에서 깨어난 「나」. 픽셀 액션 RPG — 브라우저에서 바로 플레이.",
+  url: "https://bravopotatojr-star.github.io/ashen-savior/game_v3/?s=2", // D-242: the share address (the query dodges old preview caches)
+};
+const gestureNow = () => !navigator.userActivation || navigator.userActivation.isActive;
+async function copyText(s) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(s); return true; } } catch { /* blocked: try the old way */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+async function shareGame() {
+  const log = (r) => { if (window.__shareLog) window.__shareLog.push(r); };
+  if (!gestureNow()) { log("need-tap"); await installGuide(`화면을 눌러 주세요 — 「${SHARE_LABEL}」를 손가락이나 마우스로 골라 주세요`); return; }
+  if (navigator.share) {
+    try { await navigator.share(SHARE); log("shared"); return; }
+    catch (e) { if (e && e.name === "AbortError") { log("cancel"); return; } } // anything else: copy the link instead
+  }
+  if (await copyText(`${SHARE.text} ${SHARE.url}`)) { log("copied"); game.toast("🔗 링크 복사됨", 2.2); }
+  else { log("show-url"); await installGuide(`이 주소를 공유해 주세요: ${SHARE.url}`); }
 }
 async function installGuide(text) {
   const box = document.createElement("div");
