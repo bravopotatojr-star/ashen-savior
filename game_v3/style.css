@@ -233,3 +233,12 @@ body { display: block; }
   font-family: "Noto Serif KR", "Batang", serif; line-height: 1.5;
 }
 #install-guide .opts { margin-top: calc(var(--s) * 6px); }
+
+/* D-244 ①: pull down on the title to reload */
+#pull {
+  position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 40; transform: translate(-50%, 0);
+  padding: 6px 12px; border: 2px solid #8c806a; background: rgba(21, 16, 14, 0.9); color: #e2d6ba; pointer-events: none;
+  font: 15px/1.2 "Noto Serif KR", "Batang", serif; white-space: nowrap; image-rendering: pixelated;
+}
+#pull.ready { border-color: #c4a052; color: #f0d79a; }
+#pull.hidden { display: none; }

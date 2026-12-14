@@ -1165,20 +1165,30 @@ const tellParent = (what) => { try { if (window.parent && window.parent !== wind
 async function pauseMenu() {
   game.paused = true;
   tellParent("pause");
-  showCenter(`<div class="p-title">잠시 멈춤</div><div class="p-help" style="color:#e9c88a">${C.objective(game.state)}</div><div class="p-help" id="p-ctrl">${C.controlsHint()}</div>`); // UI-CH D-160: one line for the device in use
-  let i = 0;
+  const head = () => `<div class="p-title">잠시 멈춤</div><div class="p-help" style="color:#e9c88a">${C.objective(game.state)}</div><div class="p-help" id="p-ctrl">${C.controlsHint()}</div>`; // UI-CH D-160: one line for the device in use
+  showCenter(head());
+  let i = 0, pick;
   // the music and text-size toggles keep the menu open so the change shows at once; B / roll / ≡ / Esc = continue (D-233 ⑤)
   // D-237 ⑦: 진동 켬/끔 only on touch devices whose browser can vibrate (PC and pad menus unchanged)
   const vibOpt = canVibrate() && (isCoarse() || input.last === "touch");
   for (;;) {
-    const opts = ["계속하기", musicLabel(), textSizeLabel(), autoLabel(), ...(vibOpt ? [vibLabel()] : []), "타이틀로"]; // D-241: 자동 넘김
-    i = await runMenu($("center-opts"), opts, i, { back: 0, menuKey: 0 });
-    if (i === 1) toggleMusic(); else if (i === 2) toggleTextSize(); else if (i === 3) toggleAuto(); else if (vibOpt && i === 4) { setVibrate(!vib.on); if (vib.on) buzz(40); } else break;
+    // D-241: 자동 넘김; D-244 ②: 새로 고침 (asks once)
+    const opts = [["go", "계속하기"], ["music", musicLabel()], ["text", textSizeLabel()], ["auto", autoLabel()], ...(vibOpt ? [["vib", vibLabel()]] : []), ["reload", RELOAD_LABEL], ["title", "타이틀로"]];
+    i = await runMenu($("center-opts"), opts.map((o) => o[1]), i, { back: 0, menuKey: 0 });
+    pick = opts[i][0];
+    if (pick === "music") toggleMusic(); else if (pick === "text") toggleTextSize(); else if (pick === "auto") toggleAuto();
+    else if (pick === "vib") { setVibrate(!vib.on); if (vib.on) buzz(40); }
+    else if (pick === "reload") {
+      $("center-text").innerHTML = `<div class="p-title">${RELOAD_LABEL}</div><div class="p-help">${RELOAD_ASK}</div>`;
+      const yes = await runMenu($("center-opts"), ["아니요", "예, 다시 불러오기"], 0, { back: 0, menuKey: 0 });
+      if (yes === 1) { reloadPage("pause"); return; } // the page goes; the game stays paused until it does
+      $("center-text").innerHTML = head();
+    } else break;
   }
   hideCenter();
   game.paused = false;
   tellParent("resume");
-  if (i === (vibOpt ? 5 : 4)) titleScreen();
+  if (pick === "title") titleScreen();
 }
 
 async function newGame() {
@@ -1278,6 +1288,52 @@ async function installGuide(text) {
   box.append(t, o);
   $("wrap").appendChild(box);
   try { await runMenu(o, ["확인"], 0, { back: 0 }); } finally { box.remove(); }
+}
+
+// ---------- D-244: reload (pull down on the title, or the pause menu); saved progress lives in localStorage and stays ----------
+const RELOAD_LABEL = "새로 고침", RELOAD_ASK = "다시 불러올까요? 저장된 진행은 남아요";
+function reloadPage(why) { // why: "title-pull" / "pause" (kept for reading the calls)
+  location.reload();
+}
+// ① title only, touch only: a pull that starts in the top quarter, goes down more than 15 % of the screen and stays mostly
+// vertical reloads on release. The stick does not spawn from the top quarter of the title (see initTouch), menu buttons
+// never start a pull, and nothing of this runs outside the title screen.
+const PULL_TOP = 0.25, PULL_NEED = 0.15;
+const titleOpen = () => game.mode === "title" && !$("title").classList.contains("hidden") && !$("install-guide") && !(window.GamjasIntro && window.GamjasIntro.active);
+function initPull() {
+  const ind = document.createElement("div");
+  ind.id = "pull"; ind.className = "hidden";
+  document.body.appendChild(ind);
+  let p = null;
+  const hide = () => { ind.classList.add("hidden"); ind.style.transform = ""; };
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch" || p || !titleOpen()) return;
+    if (e.clientY >= innerHeight * PULL_TOP) return;
+    if (e.target && e.target.closest && e.target.closest("button, .opts")) return;
+    p = { id: e.pointerId, x: e.clientX, y: e.clientY, ok: false };
+  });
+  addEventListener("pointermove", (e) => {
+    if (!p || e.pointerId !== p.id) return;
+    if (!titleOpen()) { p = null; hide(); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y, need = innerHeight * PULL_NEED;
+    if (dy <= 8) { hide(); p.ok = false; return; }
+    p.ok = dy >= need && Math.abs(dx) <= dy * 0.5; // mostly down
+    const k = Math.min(1, dy / need);
+    ind.classList.remove("hidden");
+    ind.classList.toggle("ready", p.ok);
+    ind.textContent = p.ok ? "↻ 놓으면 새로 고침" : "↓ 당겨서 새로 고침";
+    ind.style.opacity = (0.35 + 0.65 * k).toFixed(2);
+    ind.style.transform = `translate(-50%, ${Math.round(Math.min(dy, need) * 0.5)}px)`;
+  });
+  const end = (e) => {
+    if (!p || e.pointerId !== p.id) return;
+    const go = p.ok && e.type === "pointerup" && titleOpen();
+    p = null; hide();
+    if (window.__pullLog) window.__pullLog.push({ t: Math.round(performance.now()), go });
+    if (go) reloadPage("title-pull");
+  };
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
 }
 
 // ---------- main loop ----------
@@ -1398,6 +1454,7 @@ function initTouch() {
     if (e.target && e.target.closest && e.target.closest(NOT_STICK)) return;
     if ($("touch").classList.contains("hidden")) return;
     if (e.clientY < innerHeight * 0.12) return; // the top strip stays free (the site's grab handle)
+    if (e.clientY < innerHeight * PULL_TOP && titleOpen()) return; // D-244: on the title the top quarter is the pull-to-reload
     if (e.clientX >= innerWidth * STICK_ZONE) { sw.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), done: false }); return; }
     if (sid != null) return;
     sid = e.pointerId;
@@ -1476,6 +1533,7 @@ function initTouch() {
 async function boot() {
   initInput(canvas, toCanvas);
   initTouch();
+  initPull(); // D-244 ①
   // D-237+ (Amigos mobile bug): the context is made on the first gesture and resumed on every gesture until it runs
   // (index.html's early capture listener calls this, ahead of the intro's input blocker); true = running, stop asking
   window.__ashenUnlock = () => {
