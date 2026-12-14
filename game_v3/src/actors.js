@@ -1,5 +1,5 @@
 // Player, enemies, projectiles and visual effects.
-import { IMG, FLASH, N, toScreen, worldVecToScreen, screenToWorld, input, wasPressed, sfx, norm } from "./engine.js";
+import { IMG, FLASH, N, toScreen, worldVecToScreen, screenToWorld, input, wasPressed, sfx, norm, buzz } from "./engine.js";
 import { frameOf, hasFrames, heroHand, stride } from "./anim3.js"; // WP-13 lane 2
 import { canStand, isBlocked } from "./world.js";
 
@@ -50,7 +50,8 @@ export function makePlayer(x, y) {
 }
 
 function startRoll(p, wdir) {
-  p.rollDir = wdir || p.face;
+  const sw = input.touch.rollDir; input.touch.rollDir = null; // D-237: a swipe on the right side rolls that way (fresh only)
+  p.rollDir = (sw && performance.now() - sw.t < 200 ? norm(sw.x, sw.y) : null) || wdir || p.face;
   p.face = p.rollDir;
   p.buffer = false; p.combo = 0;
   setState(p, "roll");
@@ -107,7 +108,7 @@ export function updatePlayer(game, dt) {
     // a press during the swing chains into the next one; the third light is the finisher; a heavy can follow any swing
     if (after && p.t >= w.wind + w.active + (w.heavy ? w.rec : 0.1) && p.buffer) { // D-215: a heavy only chains after its full recovery
       const kind = p.buffer; p.buffer = false;
-      if (wdir) p.face = wdir;
+      if (wdir) p.face = wdir; else touchAim(game, p); // D-237 ⑥
       if (kind === "heavy") { startHeavy(p, st); return; }
       p.combo = p.heavy ? 0 : ((p.combo || 0) + 1) % 3; p.heavy = false;
       setState(p, "attack"); p.hitDone = false;
@@ -137,11 +138,11 @@ export function updatePlayer(game, dt) {
       const m = screenToWorld(input.mouse.x, input.mouse.y + 12);
       const d = norm(m.x - p.x, m.y - p.y);
       if (d.x || d.y) p.face = d;
-    }
+    } else if (!wdir) touchAim(game, p); // D-237 ⑥
     setState(p, "attack");
     p.hitDone = false; p.combo = 0; p.buffer = false; p.heavy = false;
     if (st.weapon === "mace") sfx("swing_mace", 0.7); else sfx("swing", 0.7); // AU-1 swing_mace (lane 2)
-  } else if (wasPressed("heavy")) startHeavy(p, st);
+  } else if (wasPressed("heavy")) { if (!wdir) touchAim(game, p); startHeavy(p, st); } // D-237 ⑥
   else if (wasPressed("roll")) startRoll(p, wdir);
 }
 
@@ -154,6 +155,23 @@ export function swingOf(st, p) {
   const w = WEAPONS[st.weapon];
   if (!w || !p.heavy) return w;
   return { ...w, wind: HEAVY.wind, active: HEAVY.active, rec: HEAVY.rec, range: w.range + HEAVY.reach, knock: w.knock * HEAVY.knockMul, stagger: HEAVY.stagger, heavy: true };
+}
+// D-237 ⑥: touch only - an attack with the stick idle turns to the nearest foe within 1.5x the weapon's reach (PC and pad never)
+function touchAim(game, p) {
+  if (input.last !== "touch") return;
+  const w = WEAPONS[game.state.weapon];
+  if (!w) return;
+  const reach = w.range * 1.5;
+  let best = null, bd = 1e9;
+  for (const e of game.enemies) {
+    if (e.dead || e.intangible || e.hidden || e.state === "dying" || e.state === "down") continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.r || 0);
+    if (d < reach && d < bd) { bd = d; best = e; }
+  }
+  if (!best) return;
+  const d = norm(best.x - p.x, best.y - p.y);
+  if (d.x || d.y) p.face = d;
+  if (window.__aimLog) window.__aimLog.push({ t: Math.round(performance.now()), type: best.type, dist: +bd.toFixed(2), face: [+d.x.toFixed(2), +d.y.toFixed(2)] });
 }
 function startHeavy(p, st) {
   setState(p, "attack");
@@ -168,13 +186,16 @@ function playerStrike(game, w) {
   const dmg = Math.round((w.dmg + game.state.smith) * (w.heavy ? HEAVY.dmgMul : fin ? 1.5 : 1)); // D-214: heavy x2.25
   if (fin) w = { ...w, knock: w.knock * 2, finisher: true };
   game.fx.push({ kind: "slash", x: p.x, y: p.y, a0: fa, arc: w.arc, range: w.range, t: 0, dur: w.heavy ? 0.26 : 0.17, heavy: w.heavy || fin || game.state.weapon === "mace" });
+  let hits = 0;
   for (const e of game.enemies) {
     if (e.dead || e.intangible || e.state === "dying") continue;
     const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
     if (d > w.range + e.r) continue;
     if (d > 0.35 && angDiff(Math.atan2(dy, dx), fa) > w.arc / 2) continue;
     damageEnemy(game, e, dmg, { x: dx / (d || 1), y: dy / (d || 1) }, w);
+    hits++;
   }
+  if (hits) buzz(w.heavy ? 40 : 25); // D-237 ⑦: a blow landed
 }
 
 export function damageEnemy(game, e, dmg, dir, w) {

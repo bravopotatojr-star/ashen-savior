@@ -7,7 +7,19 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon-180.png">
+<!-- D-238: install as an app (manifest + pass-through sw.js), iOS home-screen look -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="재의 구원자">
+<meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="style.css">
+<script>/* D-237+ audio unlock: registered before the intro's input blocker so it never eats the gesture. Android Chrome counts only pointerup / touchend / click / keydown as a user activation, so every one of them retries until the AudioContext runs (main.js sets window.__ashenUnlock). */
+/* D-238 ①: the same early listener asks for fullscreen + landscape on the lift of the first Tap to Start tap (window.__ashenFs). */
+(function () { var EV = ["pointerdown", "pointerup", "touchend", "click", "keydown"], a = false, b = false; function f(e) { var u = window.__ashenUnlock, g = window.__ashenFs; if (!a && u) a = u(e) === true; if (!b && g) b = g(e) === true; if (a && b) EV.forEach(function (t) { window.removeEventListener(t, f, true); }); } EV.forEach(function (t) { window.addEventListener(t, f, true); }); })();</script>
+<script>/* D-238 ③: keep the install prompt for the title menu item (it can fire before the game module loads) */
+addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__bip = e; }); addEventListener("appinstalled", function () { window.__bip = null; window.__installed = true; });</script>
 <script src="intro/gamjas-intro.js"></script><!-- D-228: before the game scripts, so its input block comes first -->
 </head>
 <body>
@@ -38,13 +50,13 @@
 </div>
 <div id="touch" class="hidden">
   <div id="stick"><div id="knob"></div></div>
+  <button data-a="menu" id="tmenu">≡</button>
   <div id="tbtns">
-    <button data-a="menu" class="small">≡</button>
-    <button data-a="interact">조사</button>
-    <button data-a="roll">구르기</button>
-    <button data-a="heavy">강공</button>
-    <button data-a="attack" class="big">공격</button>
+    <button data-a="interact" id="tinteract" class="ctx hidden">조사</button>
     <button data-a="summon" class="summon hidden" id="tsummon">鐵</button>
+    <button data-a="roll" id="troll">구르기</button>
+    <i id="tcharge"></i>
+    <button data-a="attack" class="big" id="tattack">공격</button>
   </div>
 </div>
 <script type="module" src="src/main.js"></script>

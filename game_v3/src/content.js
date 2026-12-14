@@ -57,7 +57,7 @@ const campfireAt = (x, y) => obj(x, y, campfire, { r: 1.35 });
 export function controlsHint() {
   // UI-CH D-160 1.4: one line per device, by the last-used device
   const d = input.last;
-  return (d === "touch" ? "왼쪽 스틱 이동 · 공격 · 강공 · 구르기 · 조사 · ≡ 메뉴"
+  return (d === "touch" ? "왼쪽 스틱 이동 · 탭: 공격 · 꾹: 강공 · 밀기: 구르기 · 조사는 가까이에서 · ≡ 메뉴" // D-237
     : d === "pad" ? "왼스틱/십자키 이동 · A 약공 · Y/RB 강공 · B 구르기 · X 조사 · Start 메뉴"
     : "WASD/방향키 이동 · J/Space/클릭 약공 · I 강공 · K/Shift/우클릭 구르기 · E 조사 · Esc 메뉴 · M 배경음악") + CM.hintTail(window.__game);
 }

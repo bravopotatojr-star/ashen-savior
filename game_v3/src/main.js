@@ -1,7 +1,7 @@
 // Game state machine, main loop, rendering, UI, dialogue, save/load.
 import {
   W, H, IMG, toScreen, loadAssets, initInput, updateInput, endFrameInput, wasPressed, input,
-  initAudio, playBgm, setReverb, sfx, pixelText, norm, blip, setBgmOn, audio, onLastChange,
+  initAudio, playBgm, setReverb, sfx, pixelText, norm, blip, setBgmOn, audio, onLastChange, buzz, vib, setVibrate, canVibrate,
 } from "./engine.js";
 import { ROOMS, buildRoom, drawFloor, roomDrawables, exitAt, arrivalPoint, EDGE } from "./world.js";
 import * as A from "./actors.js";
@@ -164,6 +164,7 @@ game.hurtPlayer = (dmg, src) => {
   p.hurtUntil = game.time + 0.9;
   p.flash = 0.12;
   sfx(dmg >= 2 ? "hero_eff_hurt_big" : "hero_eff_hurt", 0.9); // AU-3 (lane 2): the hero's own pain (rotates _2)
+  buzz(dmg >= 2 ? 120 : 70); // D-237 ⑦: hurt - a longer buzz than a landed blow
   const d = norm(p.x - src.x, p.y - src.y);
   p.knock = { x: d.x * 5, y: d.y * 5 };
   if (p.state !== "roll") { p.state = "hurt"; p.t = 0; }
@@ -507,7 +508,7 @@ function startScreen() {
       if (now - lastPress < 300) return; // a key arrives through both the listener and step(): count it once
       lastPress = now;
       if (window.GamjasIntro && window.GamjasIntro.active) return; // D-228: the intro handles its own skip
-      if (stage === 0) { stage = 1; log("start_press"); el.replaceChildren(); logos(); } else end();
+      if (stage === 0) { stage = 1; fsWanted = true; log("start_press"); el.replaceChildren(); logos(); } else end(); // D-238 ①: the lift of this tap goes fullscreen (Android)
     };
     async function logos() {
       const GI = window.GamjasIntro;
@@ -1132,14 +1133,17 @@ async function pauseMenu() {
   showCenter(`<div class="p-title">잠시 멈춤</div><div class="p-help" style="color:#e9c88a">${C.objective(game.state)}</div><div class="p-help" id="p-ctrl">${C.controlsHint()}</div>`); // UI-CH D-160: one line for the device in use
   let i = 0;
   // the music and text-size toggles keep the menu open so the change shows at once; B / roll / ≡ / Esc = continue (D-233 ⑤)
+  // D-237 ⑦: 진동 켬/끔 only on touch devices whose browser can vibrate (PC and pad menus unchanged)
+  const vibOpt = canVibrate() && (isCoarse() || input.last === "touch");
   for (;;) {
-    i = await runMenu($("center-opts"), ["계속하기", musicLabel(), textSizeLabel(), "타이틀로"], i, { back: 0, menuKey: 0 });
-    if (i === 1) toggleMusic(); else if (i === 2) toggleTextSize(); else break;
+    const opts = ["계속하기", musicLabel(), textSizeLabel(), ...(vibOpt ? [vibLabel()] : []), "타이틀로"];
+    i = await runMenu($("center-opts"), opts, i, { back: 0, menuKey: 0 });
+    if (i === 1) toggleMusic(); else if (i === 2) toggleTextSize(); else if (vibOpt && i === 3) { setVibrate(!vib.on); if (vib.on) buzz(40); } else break;
   }
   hideCenter();
   game.paused = false;
   tellParent("resume");
-  if (i === 3) titleScreen();
+  if (i === (vibOpt ? 4 : 3)) titleScreen();
 }
 
 async function newGame() {
@@ -1177,11 +1181,67 @@ async function titleScreen() {
   const hasSave = !!readSave();
   const opts = hasSave ? ["이어하기", "새로 시작"] : ["새로 시작"];
   let i;
-  // D-233 ⑥: the text size can be set before playing (the toggle keeps the menu open)
-  while ((i = await runMenu($("title-opts"), [...opts, textSizeLabel()], i ?? 0)) === opts.length) toggleTextSize();
+  // D-238 ③: arriving from the site's 「📲 앱으로 설치」 (?install=1) on iOS shows the home-screen guide once by itself
+  if (WANT_INSTALL && isIOS() && !inIframe() && !isStandalone() && !iosGuideShown) { iosGuideShown = true; await installGuide(IOS_GUIDE); }
+  // D-233 ⑥: the text size can be set before playing (the toggle keeps the menu open); D-238 ③: so can the app install
+  for (;;) {
+    const inst = canOfferInstall();
+    const list = [...opts, textSizeLabel(), ...(inst ? [INSTALL_LABEL] : [])];
+    const pr = runMenu($("title-opts"), list, i ?? 0);
+    if (inst && WANT_INSTALL) { const bs = $("title-opts").querySelectorAll("button"); if (bs[list.length - 1]) bs[list.length - 1].classList.add("hot"); }
+    i = await pr;
+    if (i === opts.length) toggleTextSize();
+    else if (inst && i === opts.length + 1) await installApp();
+    else break;
+  }
   $("title").classList.add("hidden");
   if (hasSave && i === 0) await continueGame();
   else await newGame();
+}
+
+// ---------- D-238: no browser bars, install as an app ----------
+const inIframe = () => { try { return window.parent !== window; } catch { return true; } };
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true ||
+  (matchMedia("(display-mode: fullscreen)").matches && !document.fullscreenElement && !document.webkitFullscreenElement);
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = () => /Android/i.test(navigator.userAgent);
+const WANT_INSTALL = /[?&]install=1(&|$)/.test(location.search); // the site's install button opens the game with this
+const INSTALL_LABEL = "📲 앱으로 설치";
+const IOS_GUIDE = "아래 공유 버튼 ⬆️ → 홈 화면에 추가";
+let fsWanted = false, iosGuideShown = false;
+// ① Android: the lift of the first Tap to Start tap asks for fullscreen, then a landscape lock (both fail silently).
+// index.html's early capture listener calls this on every gesture until it says true (done, or nothing to do here)
+window.__ashenFs = (e) => {
+  if (!isAndroid() || inIframe() || isStandalone()) return true;
+  if (!fsWanted || !/^(pointerup|touchend|click|keydown)$/.test(e.type)) return false;
+  const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
+  const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock("landscape").catch(() => {}); } catch { /* not allowed here */ } };
+  try { const p = rq && rq.call(d, { navigationUI: "hide" }); if (p && p.then) p.then(lock, () => {}); else lock(); } catch { /* not allowed here */ }
+  if (window.__fsLog) window.__fsLog.push(e.type);
+  return true;
+};
+// ③ the title item: the browser's own install prompt where there is one, the home-screen guide on iOS, hidden once installed
+const canOfferInstall = () => !inIframe() && !isStandalone() && !window.__installed && (!!window.__bip || isIOS());
+async function installApp() {
+  const ev = window.__bip;
+  if (ev) {
+    try {
+      await ev.prompt();
+      const c = await ev.userChoice;
+      if (c && c.outcome === "accepted") window.__bip = null;
+    } catch { await installGuide("화면의 「📲 앱으로 설치」를 손가락이나 마우스로 눌러 주세요"); } // a pad press is no user gesture
+    return;
+  }
+  if (isIOS()) await installGuide(IOS_GUIDE);
+}
+async function installGuide(text) {
+  const box = document.createElement("div");
+  box.id = "install-guide";
+  const t = document.createElement("div"); t.className = "ig-text"; t.textContent = text;
+  const o = document.createElement("div"); o.className = "opts";
+  box.append(t, o);
+  $("wrap").appendChild(box);
+  try { await runMenu(o, ["확인"], 0, { back: 0 }); } finally { box.remove(); }
 }
 
 // ---------- main loop ----------
@@ -1230,17 +1290,23 @@ function step(now) {
   CM.guard(game); // a dialogue, menu or script inside the 0.30 s cast cancels it
   render();
   updateWarpButton();
+  updateContextButton(); // D-237 ③
   endFrameInput();
 }
 
 // ---------- touch ----------
-// D-235: a floating stick. A touch anywhere on the left half (not on the buttons, menus, dialogue or the top strip) brings the
+// D-235: a floating stick. A touch on the left side (not on the buttons, menus, dialogue or the top strip) brings the
 // stick under the thumb; dragging moves the hero; letting go sends it back, translucent, to its resting spot. The same touch id
-// is followed over the whole screen, so the thumb can slide past the ring without losing input. The resting spot and the right
-// buttons share one height: landscape about 25 % of the screen above the bottom, at the sides of the game; portrait in the
+// is followed over the whole screen, so the thumb can slide past the ring without losing input. The resting spot and the attack
+// button share one height: landscape about 25 % of the screen above the bottom, at the sides of the game; portrait in the
 // middle of the empty band under the game.
+// D-237: the stick spawns on the left 40 % only, with a 12 % radial dead zone (the rest remapped 0..1, no jump);
+// one big attack button (tap < 0.3 s = light, hold >= 0.3 s = heavy, a charge ring while held), roll beside it,
+// a quick swipe anywhere else on the right side (>= 40 px in < 250 ms) rolls that way; 조사 shows (pulsing) only when
+// something is in reach; ≡ sits alone in the top-right corner. PC and pad are untouched.
 const vmin = () => Math.min(innerWidth, innerHeight) / 100;
 let stickRest = { x: 0, y: 0 };
+const STICK_ZONE = 0.4, DEAD = 0.12, HOLD = 0.3, SWIPE_PX = 40, SWIPE_MS = 250;
 function placeTouch() {
   const stick = $("stick"), tb = $("tbtns"), wrap = $("wrap");
   if (!stick || !tb) return;
@@ -1251,18 +1317,29 @@ function placeTouch() {
   const side = wr.left; // the empty band beside the game (landscape)
   const x = land && side >= 2 * R + 8 ? side / 2 : R + 4 * v;
   stickRest = { x, y: Y };
-  // the attack button (bottom-left cell of the 2-column grid, 16 vmin) sits on the same line as the stick's centre
-  let bottom = innerHeight - (Y + 8 * v);
-  // portrait: the whole button grid stays in the band under the game (then the stick follows the attack button down)
-  if (!land && innerHeight - bottom - tb.offsetHeight < wr.bottom + 4) bottom = innerHeight - (wr.bottom + 4) - tb.offsetHeight;
-  bottom = Math.max(4, Math.min(innerHeight - tb.offsetHeight - 4, bottom));
+  // the attack button (20 vmin, bottom-right of the cluster) sits on the same line as the stick's centre;
+  // the cluster reaches 35 vmin up (조사 above the attack button)
+  const HALF = 10 * v, TOP = 35 * v;
+  let bottom = innerHeight - (Y + HALF);
+  // portrait: the whole cluster stays in the band under the game (then the stick follows the attack button down)
+  if (!land && innerHeight - bottom - TOP < wr.bottom + 4) bottom = innerHeight - (wr.bottom + 4) - TOP;
+  bottom = Math.max(4, Math.min(innerHeight - TOP - 4, bottom));
   tb.style.bottom = bottom + "px";
-  stickRest.y = Y = Math.max(R + 4, Math.min(innerHeight - R - 4, innerHeight - bottom - 8 * v));
+  stickRest.y = Y = Math.max(R + 4, Math.min(innerHeight - R - 4, innerHeight - bottom - HALF));
   if (!stick.classList.contains("live")) putStick(stickRest.x, stickRest.y);
 }
 function putStick(x, y) {
   const st = $("stick"), R = st.offsetWidth / 2;
   st.style.left = Math.round(x - R) + "px"; st.style.top = Math.round(y - R) + "px";
+}
+// the plain game (no menu, dialogue, script or the gw fight): only there does the attack button wait to tell tap from hold
+const inPlay = () => game.mode === "play" && game.room && game.state && !game.paused && !game.menu && !game.dialog && !game.credits && game.scripting === 0 && !GW.busy();
+// D-237 ③: 조사 only when it would do something - something in reach, the shield in hand, or the gw fight's missiles
+function updateContextButton() {
+  const b = $("tinteract");
+  if (!b || input.last !== "touch") return;
+  const want = GW.busy() || (inPlay() && (!!game.player.carrying || !!nearestInteract()));
+  if (b.classList.contains("hidden") === want) b.classList.toggle("hidden", !want);
 }
 function initTouch() {
   const touch = $("touch"), stick = $("stick"), knob = $("knob");
@@ -1272,26 +1349,45 @@ function initTouch() {
     let dx = (e.clientX - sc.x) / sc.R, dy = (e.clientY - sc.y) / sc.R;
     const l = Math.hypot(dx, dy);
     if (l > 1) { dx /= l; dy /= l; }
-    input.touch.stick = l < 0.2 ? { x: 0, y: 0 } : { x: dx, y: dy };
+    // D-237 ①: a scaled radial dead zone - under 12 % nothing, past it the length runs 0..1 smoothly
+    const L = Math.min(1, l), m = L <= DEAD ? 0 : (L - DEAD) / (1 - DEAD);
+    input.touch.stick = m === 0 ? { x: 0, y: 0 } : { x: (dx / L) * m, y: (dy / L) * m };
     knob.style.transform = `translate(${dx * sc.R * 0.55}px,${dy * sc.R * 0.55}px)`;
   };
   const NOT_STICK = "button, .opts, #dlg, #warp, #tbtns, #rotate-hint";
+  // right-side swipes (D-237 ②): one finger at a time, not starting on a button
+  const sw = new Map();
   addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "touch" || sid != null) return;
-    if (e.clientX >= innerWidth / 2 || e.clientY < innerHeight * 0.12) return; // the right half is the buttons'; the top strip stays free
+    if (e.pointerType !== "touch") return;
     if (e.target && e.target.closest && e.target.closest(NOT_STICK)) return;
     if ($("touch").classList.contains("hidden")) return;
+    if (e.clientY < innerHeight * 0.12) return; // the top strip stays free (the site's grab handle)
+    if (e.clientX >= innerWidth * STICK_ZONE) { sw.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), done: false }); return; }
+    if (sid != null) return;
     sid = e.pointerId;
     const R = stick.offsetWidth / 2;
     // the ring stays on the screen; the centre is where the thumb landed (clamped by the ring)
-    const cx = Math.max(R + 2, Math.min(innerWidth / 2 - R, e.clientX)), cy = Math.max(R + 2, Math.min(innerHeight - R - 2, e.clientY));
+    const cx = Math.max(R + 2, Math.min(innerWidth * STICK_ZONE - R, e.clientX)), cy = Math.max(R + 2, Math.min(innerHeight - R - 2, e.clientY));
     stick.classList.add("live");
     putStick(cx, cy);
     sc = { x: cx, y: cy, R };
     moveStick(e);
   });
-  addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); });
+  const trySwipe = (e) => {
+    const s = sw.get(e.pointerId);
+    if (!s || s.done) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y, el = performance.now() - s.t;
+    if (el > SWIPE_MS) { s.done = true; return; }
+    if (Math.hypot(dx, dy) < SWIPE_PX) return;
+    s.done = true;
+    if (!inPlay()) return;
+    input.touch.rollDir = { x: dx, y: dy, t: performance.now() };
+    input.touch.buttons.add("roll");
+    if (window.__swipeLog) window.__swipeLog.push({ t: Math.round(performance.now()), dx: Math.round(dx), dy: Math.round(dy), ms: Math.round(el) });
+  };
+  addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); else trySwipe(e); });
   const end = (e) => {
+    if (sw.has(e.pointerId)) { if (e.type === "pointerup") trySwipe(e); sw.delete(e.pointerId); }
     if (e.pointerId !== sid) return;
     sid = null; input.touch.stick = { x: 0, y: 0 }; knob.style.transform = "";
     stick.classList.remove("live");
@@ -1299,10 +1395,38 @@ function initTouch() {
   };
   addEventListener("pointerup", end);
   addEventListener("pointercancel", end);
+  // D-237 ②: the attack button. In the plain game a tap (< 0.3 s) is the light blow, a hold (>= 0.3 s) the heavy one
+  // (on release, with a ring filling while held). In menus, dialogue and the gw fight it acts at once, as before.
+  const atk = $("tattack"), ring = $("tcharge");
+  let hold = null;
+  const ringStep = () => {
+    if (!hold) return;
+    const k = Math.min(1, (performance.now() - hold.t) / (HOLD * 1000));
+    ring.style.setProperty("--c", k.toFixed(3));
+    ring.classList.toggle("charging", k > 0.4); // a plain tap (under ~0.12 s) never flashes the ring
+    ring.classList.toggle("full", k >= 1);
+    requestAnimationFrame(ringStep);
+  };
+  const atkEnd = (e) => {
+    if (!hold || e.pointerId !== hold.id) return;
+    const held = (performance.now() - hold.t) / 1000;
+    hold = null;
+    ring.classList.remove("charging", "full"); ring.style.removeProperty("--c");
+    if (e.type !== "pointerup" && e.type !== "pointerleave") return; // a cancel is no blow
+    if (held >= HOLD) input.touch.buttons.add("heavy");
+    else { input.touch.buttons.add("attack"); input.touch.buttons.add("confirm"); }
+    if (window.__atkLog) window.__atkLog.push({ t: Math.round(performance.now()), held: +held.toFixed(3), kind: held >= HOLD ? "heavy" : "light" });
+  };
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, atkEnd);
   for (const b of touch.querySelectorAll("button[data-a]")) {
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault(); e.stopPropagation();
       const a = b.dataset.a;
+      if (a === "attack" && inPlay()) {
+        hold = { id: e.pointerId, t: performance.now() };
+        requestAnimationFrame(ringStep);
+        return;
+      }
       input.touch.buttons.add(a);
       if (a === "attack" || a === "interact") input.touch.buttons.add("confirm");
     });
@@ -1316,11 +1440,19 @@ function initTouch() {
 async function boot() {
   initInput(canvas, toCanvas);
   initTouch();
-  const unlock = () => { initAudio().then(() => preloadStoryVoice()); removeEventListener("keydown", unlock); removeEventListener("pointerdown", unlock); };
-  addEventListener("keydown", unlock);
-  addEventListener("pointerdown", unlock);
+  // D-237+ (Amigos mobile bug): the context is made on the first gesture and resumed on every gesture until it runs
+  // (index.html's early capture listener calls this, ahead of the intro's input blocker); true = running, stop asking
+  window.__ashenUnlock = () => {
+    if (!audio.ctx) initAudio().then(() => preloadStoryVoice());
+    const ctx = audio.ctx;
+    if (!ctx) return false;
+    if (ctx.state !== "running") { try { ctx.resume().catch(() => {}); } catch { /* old browsers */ } }
+    if (window.__unlockLog) window.__unlockLog.push(ctx.state);
+    return ctx.state === "running";
+  };
   requestAnimationFrame(frame);
   rotateHint(); // D-233 ⑥
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {}); // D-238 ②: installable (no cache)
   if (window.GamjasIntro) window.GamjasIntro.preload({ base: "intro/" }); // D-228: the intro atlas loads from the start
   const sp = logoReady.then(startScreen); // D-227 (was the D-222 splash): tap to start -> logos, while the assets load
   try {
@@ -1340,6 +1472,7 @@ function musicLabel() { return `배경음악: ${audio.bgmOn ? "켜짐" : "꺼짐
 // D-233 ⑥: text size 보통 / 크게 (remembered); phones keep dialogue and menu text at 16 px or more (CSS --fsmin / --fz)
 const TEXT_KEY = "ashen-textsize";
 let textBig = localStorage.getItem(TEXT_KEY) === "big";
+function vibLabel() { return `진동: ${vib.on ? "켬" : "끔"}`; } // D-237 ⑦
 function textSizeLabel() { return `글자 크기: ${textBig ? "크게" : "보통"}`; }
 function applyTextSize() {
   const coarse = matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;

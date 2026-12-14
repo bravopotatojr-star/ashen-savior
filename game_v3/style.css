@@ -104,18 +104,35 @@ body { display: block; }
   position: absolute; left: 50%; top: 50%; width: 13vmin; height: 13vmin; margin: -6.5vmin 0 0 -6.5vmin; border-radius: 50%;
   background: rgba(196, 160, 82, 0.45);
 }
-#tbtns {
-  position: absolute; right: 3vmin; bottom: 4vmin; display: grid; grid-template-columns: repeat(2, 16vmin);
-  gap: 2.5vmin; pointer-events: auto;
-}
+/* D-237: one big attack button (tap = light, hold 0.3 s = heavy), roll beside it, 조사 above it only when something is in reach,
+   鐵 above the roll once earned. The box itself takes no taps (swipes on the right side roll); only the buttons do. */
+#tbtns { position: absolute; right: 3vmin; bottom: 4vmin; width: 41.5vmin; height: 20vmin; pointer-events: none; }
 #tbtns button {
-  width: 16vmin; height: 16vmin; border-radius: 50%; border: 2px solid rgba(196, 160, 82, 0.5);
+  position: absolute; border-radius: 50%; border: 2px solid rgba(196, 160, 82, 0.5); pointer-events: auto;
   background: rgba(30, 24, 20, 0.45); color: #e2d6ba; font: inherit; font-size: 3.6vmin; touch-action: none;
-  font-family: "Noto Serif KR", "Batang", serif;
+  font-family: "Noto Serif KR", "Batang", serif; padding: 0;
 }
-#tbtns button.big { background: rgba(120, 30, 24, 0.5); }
-#tbtns button.small { font-size: 5vmin; }
-#tbtns button.summon { position: absolute; right: 2.5vmin; top: -13vmin; width: 11vmin; height: 11vmin; font-size: 4vmin; background: rgba(90, 40, 20, 0.5); } /* the reward magic, shown once earned */
+#tbtns button.hidden { display: none; }
+#tbtns #tattack { right: 0; bottom: 0; width: 20vmin; height: 20vmin; font-size: 4.4vmin; background: rgba(120, 30, 24, 0.5); }
+#tbtns #troll { right: 22vmin; bottom: 0; width: 14vmin; height: 14vmin; }
+#tbtns #tinteract { right: 4vmin; bottom: 23vmin; width: 12vmin; height: 12vmin; font-size: 3.4vmin; animation: tpulse 1.4s ease-in-out infinite; }
+#tbtns button.summon { right: 23.5vmin; bottom: 17vmin; width: 11vmin; height: 11vmin; font-size: 4vmin; background: rgba(90, 40, 20, 0.5); } /* the reward magic, shown once earned */
+@keyframes tpulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(233, 200, 138, 0.0); } 50% { transform: scale(1.07); box-shadow: 0 0 2.5vmin 0.4vmin rgba(233, 200, 138, 0.45); } }
+/* the heavy charge ring: fills while the attack button is held, full at 0.3 s */
+#tcharge {
+  position: absolute; right: -1.6vmin; bottom: -1.6vmin; width: 23.2vmin; height: 23.2vmin; border-radius: 50%; pointer-events: none; opacity: 0; z-index: 1;
+  background: conic-gradient(#e9c88a calc(var(--c, 0) * 360deg), rgba(233, 200, 138, 0.15) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.3vmin), #000 calc(100% - 1.2vmin));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.3vmin), #000 calc(100% - 1.2vmin));
+}
+#tcharge.charging { opacity: 1; }
+#tcharge.full { background: #f0d79a; }
+/* ≡ in the top-right corner, below the site player's 18 px grab strip */
+#tmenu {
+  position: absolute; top: calc(26px + env(safe-area-inset-top, 0px)); right: calc(2.5vmin + env(safe-area-inset-right, 0px));
+  width: 10vmin; height: 10vmin; min-width: 36px; min-height: 36px; border-radius: 22%; pointer-events: auto; touch-action: none; padding: 0;
+  border: 2px solid rgba(196, 160, 82, 0.5); background: rgba(30, 24, 20, 0.45); color: #e2d6ba; font: inherit; font-size: 5vmin;
+}
 
 /* the gate-of-light button (white wolf's den <-> in front of Gwanghwamun): mouse, touch, Enter or pad X */
 #warp {
@@ -200,3 +217,18 @@ body { display: block; }
   background: rgba(10, 8, 7, 0.85); color: #ece0c4; font: 16px/1.3 "Noto Sans KR", "Malgun Gothic", sans-serif; border: 1px solid #c4a05288;
   pointer-events: none; transition: opacity 0.6s; white-space: nowrap; }
 #rotate-hint.gone { opacity: 0; }
+
+/* D-238 ③: the 「📲 앱으로 설치」 title item glows when the site sent the player here to install; the guide box (iOS / pad) */
+.opts button.hot { color: #f0d79a; animation: hotglow 1.2s ease-in-out infinite; }
+@keyframes hotglow { 50% { text-shadow: 0 0 calc(var(--s) * 4px) #e9c88a, 0 0 1px #000; } }
+@media (prefers-reduced-motion: reduce) { .opts button.hot { animation: none; text-decoration: underline; } }
+#install-guide {
+  position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.7); font-size: max(var(--fsmin, 0px), calc(var(--s) * 9px * var(--fz, 1)));
+}
+#install-guide .ig-text {
+  max-width: 86%; padding: calc(var(--s) * 8px) calc(var(--s) * 10px); word-break: keep-all; text-align: center; color: #f4e8c8;
+  background: #15100e; border: calc(var(--s) * 2px) solid #c4a052; outline: calc(var(--s) * 1px) solid #3a2c28; image-rendering: pixelated;
+  font-family: "Noto Serif KR", "Batang", serif; line-height: 1.5;
+}
+#install-guide .opts { margin-top: calc(var(--s) * 6px); }

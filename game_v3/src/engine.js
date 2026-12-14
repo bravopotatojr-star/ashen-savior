@@ -124,7 +124,7 @@ export const input = {
   keys: new Set(), pressed: new Set(), device: "kb",
   last: "kb", // UI-CH (D-160 R1): the device the on-screen prompts follow - "kb" | "pad" | "touch"
   mouse: { x: 0, y: 0, down: false, right: false, used: false },
-  touch: { active: false, stick: { x: 0, y: 0 }, buttons: new Set(), lastT: -1e9 },
+  touch: { active: false, stick: { x: 0, y: 0 }, buttons: new Set(), lastT: -1e9, rollDir: null }, // rollDir: D-237 swipe roll {x, y, t}
   pad: { prev: [] },
   move: { x: 0, y: 0 },
 };
@@ -136,6 +136,20 @@ const KEYMAP = {
   KeyL: "summon", // the reward magic (cheolmissile.js, DESIGN_ADD 5.5)
   KeyI: "heavy", KeyU: "heavy", // D-214: the heavy blow (J light / I heavy / K roll / L summon on one hand)
 };
+
+// D-237 ⑦: a short buzz when a blow lands, a longer one when hurt - touch only, only where the browser can, and off by the setting
+const VIB_KEY = "ashen-vibrate";
+export const vib = { on: (() => { try { return localStorage.getItem(VIB_KEY) !== "off"; } catch { return true; } })() };
+export const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+export function setVibrate(on) {
+  vib.on = !!on;
+  try { localStorage.setItem(VIB_KEY, on ? "on" : "off"); } catch { /* storage blocked */ }
+}
+export function buzz(ms) {
+  if (!vib.on || input.last !== "touch" || !canVibrate()) return;
+  try { navigator.vibrate(ms); } catch { /* not allowed yet (no gesture) */ }
+  if (window.__vibLog) window.__vibLog.push({ t: Math.round(performance.now()), ms });
+}
 
 // ---------- UI-CH (D-160): the last-used device drives every prompt ----------
 const lastHooks = [];

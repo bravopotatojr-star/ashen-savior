@@ -66,13 +66,19 @@
   }
 
   // ---- input blocker (window capture; include this script before the game's own scripts) ----
-  var blocking = 0, onAnyInput = null;
+  var blocking = 0, onAnyInput = null, onRelease = null;
+  // D-239: only these count as a user activation on Android Chrome (touchstart / touch pointerdown do NOT),
+  // so start or retry audio on them. Mouse keeps mousedown (it is an activation for mice).
+  var ACT = { keydown: 1, mousedown: 1, pointerup: 1, touchend: 1, click: 1 };
   var EV = ['keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'touchmove', 'contextmenu', 'wheel'];
   function blocker(e) {
     if (!blocking) return;
     if (e.type === 'keydown' && /^F(5|11|12)$/.test(e.key)) return; // leave reload / fullscreen / devtools
     try { e.stopImmediatePropagation(); if (e.cancelable && e.type !== 'wheel') e.preventDefault(); } catch (x) {}
-    if (onAnyInput && (e.type === 'keydown' || e.type === 'pointerdown' || e.type === 'touchstart' || e.type === 'mousedown')) onAnyInput(e);
+    if (ACT[e.type]) {
+      if (onRelease) { try { onRelease(); } catch (x) {} }
+      if (onAnyInput) onAnyInput(e);
+    }
   }
   EV.forEach(function (t) { window.addEventListener(t, blocker, { capture: true, passive: false }); });
   function padPressed() {
@@ -170,6 +176,8 @@
         aud.preload = 'auto'; aud.volume = vol;
         var pr = aud.play(); if (pr && pr.catch) pr.catch(function () {});
       } catch (e) { aud = null; }
+      // D-239: if the browser refused (no activation yet), try again on the next real tap/key
+      if (aud) onRelease = function () { if (aud && aud.paused && !aud.ended && aud.currentTime === 0) { var q = aud.play(); if (q && q.catch) q.catch(function () {}); } };
     }
     blocking++;
     var L = makeLayer(o), g = L.cv.getContext('2d');
@@ -282,7 +290,7 @@
         sparks(g, r, t - 150, px);
       }
       function finish() {
-        onAnyInput = null;
+        onAnyInput = null; onRelease = null;
         if (aud) { try { aud.pause(); } catch (e) {} }
         L.dispose();
         // keep blocking one more frame so the skip tap's mouseup/click never reaches the game
