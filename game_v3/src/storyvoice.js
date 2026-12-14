@@ -84,7 +84,7 @@ export function storyVoice(line) {
   if (!b) return false; // first lines of a session may still be decoding: they stay silent rather than start late
   const ctx = audio.ctx, s = ctx.createBufferSource(), g = ctx.createGain();
   s.buffer = b; g.gain.value = GAIN; s.connect(g); g.connect(audio.voxGain || audio.sfxGain); s.start();
-  cur = { s, g, n };
+  cur = { s, g, n, dur: b.duration, end: ctx.currentTime + b.duration }; // D-241: end time for the auto-advance
   s.onended = () => { if (cur && cur.s === s) cur = null; };
   duckForVoice(b.duration);
   const L = window.__sndLog; if (L) L.push({ t: +ctx.currentTime.toFixed(3), real: +(performance.now() / 1000).toFixed(3), name: n, bus: "vox", vol: GAIN, rate: 1, pan: 0 });
@@ -92,3 +92,10 @@ export function storyVoice(line) {
 }
 export const preloadStoryVoice = load;
 window.__storyVoice = { MAP, get cur() { return cur && cur.n; } };
+// D-241: auto-advance needs to know whether a line has a voice at all, and how long the playing one has left
+export const hasStoryVoice = (line) => !!(line && (MAP[line] || CONT.has(line)));
+export function storyVoiceLeft() {
+  if (!cur || !audio.ctx || !cur.end) return 0;
+  return Math.max(0, cur.end - audio.ctx.currentTime);
+}
+export const storyVoiceDur = () => (cur && cur.dur) || 0;

@@ -9,7 +9,7 @@ import * as C from "./content.js";
 import * as M from "./mood.js";
 import * as GW from "./gwevent.js";
 import * as CM from "./cheolmissile.js"; // the reward magic after the plaza win (DESIGN_ADD 5, EV-W3)
-import { storyVoice, preloadStoryVoice } from "./storyvoice.js"; // AU-5 story voices (D-127 3: 11 core lines)
+import { storyVoice, preloadStoryVoice, hasStoryVoice, storyVoiceDur } from "./storyvoice.js"; // AU-5 story voices (D-127 3: 11 core lines)
 import * as TF from "./creditfont.js"; // D-226 credits lettering
 const { loadHeadingFont, headingBitmap, lineBox } = TF;
 import { frameOf, stride } from "./anim3.js"; // WP-13 lane 2: NPC idle/walk frames
@@ -249,11 +249,29 @@ function drawFace(spr) {
   const w = Math.min(im.width, 22);
   fg.drawImage(im, Math.round((im.width - w) / 2), 0, w, 22, Math.round((22 - w) / 2), 1, w, 22);
 }
+// D-241: voiced lines (story_* narration and dialogue, the gw event's radio line via game.extVoice) move on by themselves:
+// the English voice ends, then max(0.8 s, Korean chars x 0.06 s - voice length); a voiced line whose voice could not play
+// (still decoding, failed, sound off) waits the subtitle reading time max(0.8 s, chars x 0.06 s) instead. Unvoiced lines and
+// choices still wait for a press; a press mid-voice still skips at once. Setting 「자동 넘김」 (title and pause menus).
+const AUTO_KEY = "ashen-autoadv";
+let autoAdv = (() => { try { return localStorage.getItem(AUTO_KEY) !== "off"; } catch { return true; } })();
+function autoLabel() { return `자동 넘김: ${autoAdv ? "켬" : "끔"}`; }
+function toggleAuto() { autoAdv = !autoAdv; try { localStorage.setItem(AUTO_KEY, autoAdv ? "on" : "off"); } catch { /* storage blocked */ } }
+const AUTO_MIN = 0.8, READ_PER_CH = 0.06, AUTO_GUARD = 0.3;
+const PIE = ["○", "◔", "◑", "◕", "●"];
 function showDialogLine() {
   const d = game.dialog;
-  const l = parseLine(d.lines[d.i]);
-  d.cur = l; d.shown = 0; d.wait = 0; d.lastCh = -1;
-  d.voiced = storyVoice(d.lines[d.i]); // AU-5: the line's English voice (the previous one stops); a voiced line has no letter blips
+  const line = d.lines[d.i];
+  const l = parseLine(line);
+  d.cur = l; d.shown = 0; d.wait = 0; d.lastCh = -1; d.autoT = 0;
+  const ext = game.extVoice; game.extVoice = null; // a voice the caller already started for this line (gw event radio)
+  d.voiced = storyVoice(line) || !!(ext && ext.end); // AU-5: the line's English voice (the previous one stops); a voiced line has no letter blips
+  d.autoOk = !!ext || hasStoryVoice(line);
+  const ac = audio.ctx, soundOn = !!ac && ac.state === "running" && audio.voxVol > 0;
+  if (ext && ext.end && soundOn) { d.vEnd = ext.end; d.vDur = ext.dur; }
+  else if (d.voiced && !ext && soundOn) { d.vDur = storyVoiceDur(); d.vEnd = ac.currentTime + d.vDur; }
+  else { d.vEnd = 0; d.vDur = 0; } // the subtitle reading time stands in
+  if (window.__autoLog) window.__autoLog.push({ ev: "line", i: d.i, t: +(performance.now() / 1000).toFixed(3), auto: d.autoOk, vDur: +d.vDur.toFixed(2), chars: l.text.length, text: l.text.slice(0, 14) });
   const spr = (NAME_SPR[l.name] || (l.name ? null : game.speaker) || "").replace("_kneel", "") || null;
   // narration in parentheses or plain description lines get no face
   const narr = !l.name && (/^[(（…]/.test(l.text) || !game.speaker);
@@ -265,13 +283,27 @@ function showDialogLine() {
   dlgText.textContent = "";
   dlgOpts.innerHTML = "";
   dlgNext.style.visibility = "hidden";
+  dlgNext.textContent = "▼"; dlgNext.classList.remove("auto");
+}
+function nextLine(d, how) {
+  if (window.__autoLog) window.__autoLog.push({ ev: how, i: d.i, t: +(performance.now() / 1000).toFixed(3) });
+  d.i++;
+  d.guard = how === "auto" ? AUTO_GUARD : 0; // a press landing with the auto step must not also skip the next line
+  if (d.i >= d.lines.length) {
+    game.dialog = null; storyVoice(null); // AU-5: the box closes, the voice stops
+    dlg.classList.add("hidden");
+    d.res();
+  } else showDialogLine();
 }
 function stepDialog(dt) {
   const d = game.dialog;
   if (d.born) { d.born = false; return; }
+  const press = wasPressed("confirm") && !(d.guard > 0);
+  let used = false; // one press does one thing: finish the reveal, or move on
+  if (d.guard > 0) d.guard -= dt;
   const full = d.cur.text.length;
   if (d.shown < full) {
-    if (wasPressed("confirm")) { d.shown = full; }
+    if (press) { d.shown = full; used = true; }
     else if (d.wait > 0) d.wait -= dt;
     else {
       d.shown = Math.min(full, d.shown + dt * 30);
@@ -286,16 +318,19 @@ function stepDialog(dt) {
     }
     dlgText.textContent = d.cur.text.slice(0, Math.floor(d.shown));
     if (d.shown >= full) dlgNext.style.visibility = "visible";
-    return;
+    if (!(autoAdv && d.autoOk)) return;
   }
-  if (wasPressed("confirm")) {
-    d.i++;
-    if (d.i >= d.lines.length) {
-      game.dialog = null; storyVoice(null); // AU-5: the box closes, the voice stops
-      dlg.classList.add("hidden");
-      d.res();
-    } else showDialogLine();
-  }
+  if (press && !used && d.shown >= full) { nextLine(d, "press"); return; }
+  if (!(autoAdv && d.autoOk)) return;
+  // auto: the voice runs out first (or the text finishes revealing when there is no voice to wait for), then the pause
+  const left = d.vEnd && audio.ctx ? Math.max(0, d.vEnd - audio.ctx.currentTime) : 0;
+  const need = d.vEnd ? Math.max(AUTO_MIN, full * READ_PER_CH - d.vDur) : Math.max(AUTO_MIN, full * READ_PER_CH);
+  if (left <= 0 && d.shown >= full) d.autoT += dt;
+  // the ▼ becomes a small clock filling up while the line waits to move on
+  const total = d.vDur + need, done = d.vDur - left + d.autoT;
+  dlgNext.style.visibility = "visible"; dlgNext.classList.add("auto");
+  dlgNext.textContent = PIE[Math.max(0, Math.min(4, Math.floor((done / total) * 4.999)))];
+  if (d.autoT >= need) nextLine(d, "auto");
 }
 // D-233 ⑤: every menu works with keys, mouse/touch taps, the on-screen joypad and a real pad.
 // up/down (keys, d-pad, either stick; left/right too) move - held = a slow repeat; confirm (attack / A / Enter / J / tap) picks;
@@ -1136,14 +1171,14 @@ async function pauseMenu() {
   // D-237 ⑦: 진동 켬/끔 only on touch devices whose browser can vibrate (PC and pad menus unchanged)
   const vibOpt = canVibrate() && (isCoarse() || input.last === "touch");
   for (;;) {
-    const opts = ["계속하기", musicLabel(), textSizeLabel(), ...(vibOpt ? [vibLabel()] : []), "타이틀로"];
+    const opts = ["계속하기", musicLabel(), textSizeLabel(), autoLabel(), ...(vibOpt ? [vibLabel()] : []), "타이틀로"]; // D-241: 자동 넘김
     i = await runMenu($("center-opts"), opts, i, { back: 0, menuKey: 0 });
-    if (i === 1) toggleMusic(); else if (i === 2) toggleTextSize(); else if (vibOpt && i === 3) { setVibrate(!vib.on); if (vib.on) buzz(40); } else break;
+    if (i === 1) toggleMusic(); else if (i === 2) toggleTextSize(); else if (i === 3) toggleAuto(); else if (vibOpt && i === 4) { setVibrate(!vib.on); if (vib.on) buzz(40); } else break;
   }
   hideCenter();
   game.paused = false;
   tellParent("resume");
-  if (i === (vibOpt ? 4 : 3)) titleScreen();
+  if (i === (vibOpt ? 5 : 4)) titleScreen();
 }
 
 async function newGame() {
@@ -1186,12 +1221,13 @@ async function titleScreen() {
   // D-233 ⑥: the text size can be set before playing (the toggle keeps the menu open); D-238 ③: so can the app install
   for (;;) {
     const inst = canOfferInstall();
-    const list = [...opts, textSizeLabel(), ...(inst ? [INSTALL_LABEL] : [])];
+    const list = [...opts, textSizeLabel(), autoLabel(), ...(inst ? [INSTALL_LABEL] : [])]; // D-241: 자동 넘김 before the first line plays
     const pr = runMenu($("title-opts"), list, i ?? 0);
     if (inst && WANT_INSTALL) { const bs = $("title-opts").querySelectorAll("button"); if (bs[list.length - 1]) bs[list.length - 1].classList.add("hot"); }
     i = await pr;
     if (i === opts.length) toggleTextSize();
-    else if (inst && i === opts.length + 1) await installApp();
+    else if (i === opts.length + 1) toggleAuto();
+    else if (inst && i === opts.length + 2) await installApp();
     else break;
   }
   $("title").classList.add("hidden");

@@ -1681,7 +1681,8 @@ async function finish(game) {
     await game.say(won ? ["…정신을 차려 보니 흰 늑대의 굴 앞이다. 왼손 손바닥에서 쇠 냄새가 난다. 손금 위로, 창살 넷이 박힌 붉은 고리가 희미하게 떠올랐다 사라진다."]
       : ["…정신을 차려 보니 흰 늑대의 굴 앞이다. 손끝에 아직 쇠 냄새와 재가 남아 있다."]);
     const n = won ? 73 : 72;
-    snd("gw_ai_" + n, VOICE_GAIN, 1, 0, { voice: true, out: radioBus() });
+    const vh = snd("gw_ai_" + n, VOICE_GAIN, 1, 0, { voice: true, out: radioBus() });
+    game.extVoice = vh && audio.ctx ? { dur: vh.dur, end: audio.ctx.currentTime + vh.dur } : { dur: 0, end: 0 }; // D-241: the next line is voiced (auto-advance)
     VLOG.push({ v: 3, n, file: "gw_ai_" + n, kind: "radio", lvl: 0, t0: +(performance.now() / 1000).toFixed(3), dur: BUF["gw_ai_" + n] ? +BUF["gw_ai_" + n].duration.toFixed(3) : 0, phase: "done" });
     await game.say(["숯: (어디선가 희미하게) " + SOOT.LINES[n][1]]);
     if (won && (f.gwWins || 0) <= 3) { const w = f.gwWins || 1; game.toast(`철화 소환이 강해졌다 — 미사일 ${Math.min(4 + w, 7)}발 · 위력 ×${Math.min(1 + 0.5 * w, 2.5)}`, 3.5); } // D-198 ⑤: wins 1-3 only (D-177 values grow until 3)

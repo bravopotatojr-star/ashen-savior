@@ -38,6 +38,7 @@ body { display: block; }
   position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px);
   color: #c4a052; font-size: 0.7em; animation: blink 1s steps(2) infinite;
 }
+#dlg-next.auto { animation: none; opacity: 0.85; } /* D-241: a small clock filling while the line moves on by itself */
 @keyframes blink { 50% { opacity: 0; } }
 
 .opts { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * 1px); margin-top: calc(var(--s) * 2px); }
