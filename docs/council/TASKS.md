@@ -18,7 +18,7 @@
   - **오디오 담당:** 쉬는 중 (맡을 소리 파일 없음).
 - **V1 철화 이벤트:** EV-S1·EV-W1(1·2단계)·EV-CM·D-130 미리 줄이기 모두 개발 시험 통과, **최종 검수(빠른 배속)만 남음**.
 - **소리:** AU-MS·AU-DS·AU-1·AU-3·AU-4a·AU-5 통과, 세 버전에 같은 파일. 게임 연결은 코드 레인(AU-2·AU-4b).
-- **결정 번호:** D-229까지 (D-131b 있음). 쓰기 전에 최대 번호 다시 읽기.
+- **결정 번호:** D-235까지 (D-131b 있음). 쓰기 전에 최대 번호 다시 읽기.
 - **자동 점검:** 30분 자동 재개 점검은 **폐기** (사용자 2026-12-13 「30분 점검은 폐기」). 에이전트 완료·실패 알림이 올 때, 또는 사용자가 물을 때만 상태·브라우저를 확인한다.
 - **최종 검수 앞에 「최종 검수 전 정리」 단계(코드·저장 공간·탭·기록)를 꼭 거친다.**
 - **최종 검수 속도:** 건너뛰기 없이 처음부터 끝까지, **가능한 만큼 빠른 배속**(버전마다 1배속과 견줘 결과가 같은 최고 배속을 골라 기록), 소리 듣기 판정 구간만 1배속. 브라우저 창이 화면에 보여야 함(가려지면 화면 갱신이 느려짐). 가려져 있으면 「대기」로 적고 꾸며내지 않는다.
@@ -119,5 +119,8 @@
 | D-225 로고 | 스튜디오 로고 「Gamjas」 붓글씨(Kaushan Script OFL) + 감자 상징, 파비콘·앱 아이콘·소셜 카드 | 전체 | **그림 끝 (로고 A: 감자=j의 점, 아이콘 P: 감자 타일+먹색 G)** | 이미지 담당 | **멈춘 지점(2026-12-14):** `publish/icons/gamjas/` 14개 + OFL 2개, 근거 `wp/D-225/stage/proof_final.png`, 기록 `game_v3/assets/ASSETS.md` 끝. 사이트 제작 에이전트에 파일 목록 전달. 남은 일: 사이트 link 태그·히어로 연결(사이트 담당) |
 | D-226 크레딧 음악 (V3) | 크레딧 전용 곡 credits (ACE-Step) | V3 | 완료 (1회차, SND PASS) | 오디오 담당 | **멈춘 지점(2026-12-14):** `game_v3/assets/bgm/credits.mp3` 69.80초, −18.3 LUFS, TP −6.0, 타악기 없음(결말 B 0초부터 같은 파일), 마지막 D 장 화음 63~68.8초. 다음: 코드 레인이 스크롤 길이 69.8초·loop=false·2초 크로스페이드 연결. 기록 `wp/D-226/music.md` |
 | D-226 크레딧 (V3 코드) · D-227/D-228 시작 화면 | 크레딧 확장(Agents·AI Models)·픽셀 글꼴·credits 곡 연결 / Tap to Start → Gamjas 인트로(D-228 모듈) → Genius 숯 → 타이틀 | V3 | **D-226 통과 (1회차 PASS, D-231)** / D-227·D-228 코드·소리 확인 끝(full·짧은 판·Genius 숯), 협의회 리뷰 대기 | 코드 레인 | **멈춘 지점(2026-12-14):** D-226 닫음(보고 `wp/D-226/report.md`, 시트 `wp/D-226/r1/sheet_r1.jpg`). D-227/D-228: `game_v3/intro/`(모듈·아틀라스·logo_gamjas.mp3 복사), index.html head 스크립트, 패드 무시, 보고 `wp/D-227/report.md`. intro_gamjas.mp3 full 첫 탭 소리 PASS. 다음: 협의회 리뷰(D-227/D-228) |
+| D-233 (V3 코드) | 음악 기본 켜짐·메뉴 패드/조이패드·휴대폰 크게·글자 크기·멈춤 신호 | V3 | **통과 (1회차 PASS, D-234)** | 코드 레인 | **멈춘 지점(2026-12-14):** ② 키 ashen-bgm-off2, ⑤ runMenu 공통(스틱 반복·B 뒤로·≡ 닫기·▶ 깜빡임·기기별 안내), ⑥ 터치 화면 꽉 채움·세로 안내·글씨 16px·글자 크기 설정, ④ postMessage pause/resume, ③ sting 뺌. 보고 `wp/D-233/report.md` |
+| D-235 (V3 코드) | 따라오는 스틱·버튼 높이 맞춤 | V3 | **통과 (1회차 PASS, D-236)** | 코드 레인 | 보고 `wp/D-235/report.md`, 시트 `wp/D-235/r1/sheet_r1.jpg` |
 | D-228 Gamjas 인트로 | 두 게임 장면 번갈아 넘김 → Gamjas 글자 속으로 → 「Gam-jas!」 히트 (공용 모듈 publish/intro/) | V3·아미고스·사이트 | 모듈·아틀라스·아미고스·사이트·V3 연결 끝(협의회·코드 레인 1배 시험 PASS, logo_gamjas.mp3 들어감), intro_gamjas.mp3 들어감·소리 PASS. 네 곳 모듈 같음(MD5 092d4e97). D-227·D-228 V3 리뷰 남음 | 협의회 → 오디오·코드 레인·사이트 담당 | **멈춘 지점(2026-12-14):** 명세 `wp/D-228/spec.md`(D-232). 오디오 담당: `intro_gamjas.mp3` 3.3 s(히트 2800 ms) + logo_gamjas.mp3를 publish/intro/·publish/sounds/·game_v3/assets/sfx/에. 코드 레인: game_v3/intro/ 복사 + Tap to Start 처리기에서 GamjasIntro.play(pixel 320×240) → Genius 숯. 사이트 담당: 자체 인트로를 공용 모듈로 교체. 남은 검수: 첫 탭 소리(1배), 세 곳 실제 흐름 |
 | D-227·D-228 오디오 | Gamjas 로고음·Genius 숯 효과음·Gamjas 인트로 곡 | V3·사이트 | 완료 (1회차, SND PASS) | 오디오 담당 | **멈춘 지점(2026-12-14):** logo_gamjas 2.00 s(여성 노래 「Gaaam-jas!」+차임, Whisper "GOMJESS"), logo_genius_sut 1.05 s(붓 휙+불씨 톡 0.43 s), intro_gamjas 3.35 s(150 BPM, 실측 히트 2800 ms, −16.2 LUFS). 코드 레인·협의회·사이트에 알림. 기록 `wp/D-227/sound.md`, `wp/D-228/intro_audio.md` |
+| D-233 ①③ 오디오 | Gam-jas 낮은 남성 합창(logo·intro) · swing_3 · hero_eff_hurt_3 | V3·사이트·Amigos | 완료 (1회차, SND PASS) | 오디오 담당 | **멈춘 지점(2026-12-14):** 6곳 교체(원본 backup_trap2/council_D-233), 히트 2800 ms 실측, F0 겹 86–128 Hz. swing_3·hero_eff_hurt_3는 game_v3/assets/sfx에 놓음 → 코드 레인이 SFX 목록에 연결. 기록 `wp/D-233/audio.md` |

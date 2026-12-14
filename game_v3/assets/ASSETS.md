@@ -247,3 +247,4 @@ swing, hit, clang, die, hurt, levelup(낮은 종), heal(숨소리·심장), pick
 - `sfx/logo_genius_sut.mp3` 1.05 s: MOSS 붓 휙(brush_swish_b_2, seed 301) + 불씨 톡(ember_pop_2, seed 228) 0.43 s. 순간 최대 −15.9 LUFS, TP −1.4. MD5 17bc1cad…
 - 둘 다 44.1 kHz 2ch 192k, publish/sounds/에도 같은 파일. 후보·측정 `docs/council/wp/D-227/sound.md`.
 - `sfx/intro_gamjas.mp3` (D-228) 3.35 s: 150 BPM 금관·합창 베드(ACE-Step seed 228) + 팀파니 8분·16분 가속(MOSS) + 롤 + 2800 ms 히트(금관·합창 + D-227 「Gam-jas!」 목소리 2.4배속) + 2900 ms 차임. −16.2 LUFS-I, TP −4.0. MD5 c3c7e07e…. 기록 `docs/council/wp/D-228/intro_audio.md`.
+- D-233 (2026-12-14): `sfx/logo_gamjas.mp3`·`sfx/intro_gamjas.mp3` 낮은 남성 합창으로 교체(Qwen3-TTS deep bass seed 2331 겹 4개, F0 86–128 Hz, 홀 잔향; 히트 2800 ms 그대로). 새 `sfx/swing_3.mp3`(MOSS seed 235, M −16.6), `sfx/hero_eff_hurt_3.mp3`(AU-3 주인공 목소리 설계 seed 2601 「Agh!」, M −18.2). 원본 `backup_trap2/council_D-233/`. 기록 `docs/council/wp/D-233/audio.md`.

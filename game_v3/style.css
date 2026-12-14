@@ -23,7 +23,7 @@ body { display: block; }
   box-shadow: 0 0 0 calc(var(--s) * 1px) #050404, 0 0 0 calc(var(--s) * 2px) #6a2a22;
   padding: calc(var(--s) * 4px) calc(var(--s) * 6px) calc(var(--s) * 5px);
   min-height: calc(var(--s) * 30px);
-  font-size: calc(var(--s) * 7.5px); line-height: 1.55; color: #f2ecdc;
+  font-size: max(var(--fsmin, 0px), calc(var(--s) * 7.5px * var(--fz, 1))); line-height: 1.55; color: #f2ecdc; /* D-233 ⑥ */
 }
 #dlg.has-face { padding-left: calc(var(--s) * 34px); }
 #dlg-face {
@@ -47,7 +47,8 @@ body { display: block; }
 }
 .opts button::before { content: "▶ "; color: transparent; }
 .opts button.sel { color: #f4e8c8; }
-.opts button.sel::before { color: #c4a052; }
+.opts button.sel::before { color: #c4a052; animation: blink 1s steps(2) infinite; } /* D-233 ⑤: blinking ▶ */
+.opt-hint { font-size: max(calc(var(--fsmin, 0px) * 0.75), 0.6em); color: #8c806a; margin-top: calc(var(--s) * 2px); align-self: center; letter-spacing: 0.04em; } /* D-233 ⑤: device-matched hint */
 .opts button small { font-size: 0.8em; color: inherit; opacity: 0.85; }
 
 #title {
@@ -60,6 +61,7 @@ body { display: block; }
 }
 #title .sub { margin: calc(var(--s) * 1px) 0 0; font-size: 0.6em; letter-spacing: 0.6em; color: #c4a052; text-shadow: 0 0 4px #000; }
 #title .opts {
+  font-size: max(var(--fsmin, 0px), calc(var(--s) * 8px * var(--fz, 1))); /* D-233 ⑥ */
   margin-top: auto; margin-bottom: 9%; align-items: center;
   background: rgba(10, 8, 7, 0.7); padding: calc(var(--s) * 3px) calc(var(--s) * 10px);
   border-top: 1px solid #c4a05288; border-bottom: 1px solid #c4a05288;
@@ -69,7 +71,7 @@ body { display: block; }
 #center {
   position: absolute; inset: 0; background: rgba(8, 6, 5, 0.9);
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  font-size: calc(var(--s) * 8px);
+  font-size: max(var(--fsmin, 0px), calc(var(--s) * 8px * var(--fz, 1))); /* D-233 ⑥ */
 }
 #center .opts { align-items: center; margin-top: calc(var(--s) * 8px); }
 .p-title { font-size: 1.4em; color: #ece0c4; letter-spacing: 0.15em; margin-bottom: calc(var(--s) * 4px); }
@@ -91,12 +93,15 @@ body { display: block; }
 }
 
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+/* D-235: a floating stick (placed by placeTouch / the touch itself); it never takes taps itself - a window listener does */
 #stick {
-  position: absolute; left: 4vmin; bottom: 4vmin; width: 30vmin; height: 30vmin; border-radius: 50%;
-  background: rgba(30, 24, 20, 0.35); border: 2px solid rgba(196, 160, 82, 0.35); pointer-events: auto; touch-action: none;
+  position: absolute; left: 4vmin; top: 50%; width: 36vmin; height: 36vmin; border-radius: 50%;
+  background: rgba(30, 24, 20, 0.3); border: 2px solid rgba(196, 160, 82, 0.35); pointer-events: none; touch-action: none;
+  opacity: 0.55; transition: opacity 0.15s, left 0.12s, top 0.12s;
 }
+#stick.live { opacity: 1; transition: opacity 0.05s; }
 #knob {
-  position: absolute; left: 50%; top: 50%; width: 12vmin; height: 12vmin; margin: -6vmin 0 0 -6vmin; border-radius: 50%;
+  position: absolute; left: 50%; top: 50%; width: 13vmin; height: 13vmin; margin: -6.5vmin 0 0 -6.5vmin; border-radius: 50%;
   background: rgba(196, 160, 82, 0.45);
 }
 #tbtns {
@@ -190,3 +195,8 @@ body { display: block; }
 /* D-227 start: 「Tap to Start / 눌러서 시작」 blinking like an arcade attract screen, then the two logos (pixel canvases) */
 #splash .tap { display: flex; flex-direction: column; align-items: center; gap: calc(var(--s) * 6px); animation: blink 1.1s steps(2) infinite; }
 .px-img { display: block; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* D-233 ⑥: the one-time portrait hint on phones */
+#rotate-hint { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 12; padding: 8px 14px; border-radius: 6px;
+  background: rgba(10, 8, 7, 0.85); color: #ece0c4; font: 16px/1.3 "Noto Sans KR", "Malgun Gothic", sans-serif; border: 1px solid #c4a05288;
+  pointer-events: none; transition: opacity 0.6s; white-space: nowrap; }
+#rotate-hint.gone { opacity: 0; }

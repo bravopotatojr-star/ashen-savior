@@ -264,16 +264,19 @@ export function endFrameInput() { input.pressed.clear(); }
 // ---------- audio ----------
 // AU-2 (DESIGN_ADD 7.3): five buses -> master -> limiter -> out. audio.bgmGain / audio.sfxGain keep their names (the event code
 // uses them directly) and are the music / effects buses; audio.voxGain is the voice bus (AU-4b moves the event voices onto it).
+// D-233 ②: the old "ashen-bgm-off" value is retired once (new key = music on); later M choices are kept under the new key
+const BGM_KEY = "ashen-bgm-off2";
+try { localStorage.removeItem("ashen-bgm-off"); } catch { /* storage blocked */ }
 export const audio = {
   ctx: null, buffers: {}, bgmGain: null, sfxGain: null, ambGain: null, uiGain: null, voxGain: null, master: null, limiter: null,
   current: null, currentName: null,
   bgmVol: 0.55, sfxVol: 0.55, ambVol: 0.5, // sfxVol 0.8 -> 0.55 (AU-2 r2: a main boss fight measured -14.2 LUFS, TP -0.96)
-  uiVol: 0.5, voxVol: 1.0, bgmOn: localStorage.getItem("ashen-bgm-off") !== "1",
+  uiVol: 0.5, voxVol: 1.0, bgmOn: localStorage.getItem(BGM_KEY) !== "1", // D-233 ②: music on by default
 };
 const BGM = ["title", "village", "dungeon", "forest", "tomb", "boss", "truth", "end_a", "end_b", "end_c", "credits"]; // D-226: credits plays once (loop off)
 // every base name; name_2 / name_3 load too when the file exists (rotation, 7.3)
 const SFX = ["swing", "swing_mace", "hit", "clang", "die", "hurt", "levelup", "heal", "pickup", "pickup_herb", "bolt", "curse_bolt", "roar",
-  "whistle", "kneel", "door", "step", "ui", "sting", "human_fall", "beast_fall", "hero_down", "fisher_struggle",
+  "whistle", "kneel", "door", "step", "ui", "human_fall", "beast_fall", "hero_down", "fisher_struggle",
   "bear_bellow", "bear_huff", "bear_jawpop", "bear_moan", "wolf_growl", "wolf_howl", "wolf_snarl", "wolf_yelp", "dog_bark", "dog_snarl", "dog_whine",
   "chief_grunt", "chief_war_cry", "witch_chant", "witch_shriek",
   "hero_breath_low", "hero_breath_post", "hero_eff_atk", "hero_eff_cast", "hero_eff_hurt", "hero_eff_hurt_big", "hero_eff_roll", "hero_pickup_breath", "hero_wake",
@@ -285,7 +288,7 @@ const earlyBytes = EARLY.map((n) => fetch(`assets/sfx/${n}.mp3`).then((r) => (r.
 const ROT = ["swing", "hit", "hero_eff_atk", "hero_eff_hurt"]; // names with _2/_3 siblings
 const PITCH = /^(swing|hit|step_|clang|bolt|gw_beam|gw_hit|gw_missile|cheol_impact)/; // +-3 % only these (7.3)
 const UI_SFX = new Set(["ui"]);
-const BIG = new Set(["sting", "gw_explosion", "gw_core_burst", "gw_body_fall", "roar", "bear_bellow", "chief_war_cry", "witch_shriek"]); // music -3 dB 0.3 s
+const BIG = new Set(["gw_explosion", "gw_core_burst", "gw_body_fall", "roar", "bear_bellow", "chief_war_cry", "witch_shriek"]); // music -3 dB 0.3 s
 const MAX_SAME = 3, MAX_ALL = 24;
 const playing = []; // { name, src, g, vol, t }
 window.__sndLog = [];
@@ -474,7 +477,7 @@ export function blip(pitch = 1, vol = 1) {
 // background music on/off, remembered between visits
 export function setBgmOn(on) {
   audio.bgmOn = on;
-  localStorage.setItem("ashen-bgm-off", on ? "0" : "1");
+  localStorage.setItem(BGM_KEY, on ? "0" : "1");
   if (audio.bgmGain) {
     const t = audio.ctx.currentTime;
     audio.bgmGain.gain.cancelScheduledValues(t);

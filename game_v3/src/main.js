@@ -40,11 +40,26 @@ window.__game = game;
 // ---------- layout ----------
 // One game px = k whole device px; the rest of the window stays black.
 let layoutKey = "";
+const isCoarse = () => matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
+// D-233 ⑥: a one-time hint on a phone held upright (still playable that way)
+function rotateHint() {
+  if (!isCoarse() || innerHeight <= innerWidth) return;
+  try { if (localStorage.getItem("ashen-rotate-hint")) return; localStorage.setItem("ashen-rotate-hint", "1"); } catch { return; }
+  const el = document.createElement("div");
+  el.id = "rotate-hint"; el.textContent = "📱↻ 가로로 돌리면 더 크게 보여요";
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add("gone"), 4500);
+  setTimeout(() => el.remove(), 5200);
+}
 function layout() {
   const dpr = window.devicePixelRatio || 1;
   const dw = Math.floor(innerWidth * dpr + 1e-3), dh = Math.floor(innerHeight * dpr + 1e-3); // guard dpr float error
-  let k = Math.floor(Math.min(dw / W, dh / H));
-  if (k < 1) k = Math.min(dw / W, dh / H); // window smaller than the game: fractional fallback
+  const exact = Math.min(dw / W, dh / H);
+  let k = Math.floor(exact);
+  if (k < 1) k = exact; // window smaller than the game: fractional fallback
+  // D-233 ⑥: phones (touch screens) count in device pixels too, and fill the screen when the integer step leaves a gap:
+  // at 2+ device px per game px (every phone with a sharp screen) or a gap under 15 % the uneven pixel widths stay one device px
+  else if (matchMedia("(pointer: coarse)").matches && exact > k && ((k >= 2 && dpr >= 2) || exact / k <= 1.15)) k = exact; // D-234: not touch laptops at dpr 1
   const pw = Math.round(W * k), ph = Math.round(H * k); // size in device px
   const wrap = $("wrap");
   // top-left corner snapped to a device pixel
@@ -55,6 +70,7 @@ function layout() {
   wrap.style.setProperty("--s", pw / dpr / W);
   game.pixelScale = { k, dpr, devW: pw, devH: ph };
   layoutKey = innerWidth + "x" + innerHeight + "@" + dpr;
+  if (game.touchReady) placeTouch(); // D-235: the stick and buttons follow the game's place
 }
 addEventListener("resize", layout);
 layout();
@@ -280,20 +296,34 @@ function stepDialog(dt) {
     } else showDialogLine();
   }
 }
-function runMenu(el, options, start = 0) {
+// D-233 ⑤: every menu works with keys, mouse/touch taps, the on-screen joypad and a real pad.
+// up/down (keys, d-pad, either stick; left/right too) move - held = a slow repeat; confirm (attack / A / Enter / J / tap) picks;
+// roll / B goes back where a menu has a back (o.back = the option it means); ≡ / Start picks o.menuKey (closes the pause menu).
+// A blinking ▶ marks the choice and a hint line under the options follows the device in use.
+const MENU_REP0 = 0.42, MENU_REP = 0.2; // first repeat after 0.42 s held, then every 0.2 s
+function menuHint(o) {
+  const d = input.last, back = o.back != null;
+  if (d === "pad") return "스틱/십자키 고르기 · A 선택" + (back ? " · B 뒤로" : "") + (o.menuKey != null ? " · Start 닫기" : "");
+  if (d === "touch") return "스틱 고르기 · 공격 선택" + (back ? " · 구르기 뒤로" : "") + " · 항목을 눌러도 돼요";
+  return "↑↓ 고르기 · Enter/J 선택" + (back ? " · K/Esc 뒤로" : "");
+}
+function runMenu(el, options, start = 0, o = {}) {
   return new Promise((res) => {
     el.innerHTML = "";
-    let idx = start, born = true;
+    let idx = start, born = true, dir = 0, rep = 0, lastT = performance.now(), hintDev = null;
     const bornAt = performance.now();
-    const btns = options.map((o, i) => {
+    const btns = options.map((txt, i) => {
       const b = document.createElement("button");
       b.className = "opt";
-      b.innerHTML = o;
+      b.innerHTML = txt;
       b.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); ev.preventDefault(); finish(i); });
       b.addEventListener("mouseenter", () => set(i));
       el.appendChild(b);
       return b;
     });
+    const hint = document.createElement("div");
+    hint.className = "opt-hint";
+    el.appendChild(hint);
     const set = (i) => { idx = i; btns.forEach((b, k) => b.classList.toggle("sel", k === idx)); };
     set(start);
     function finish(i) {
@@ -303,13 +333,21 @@ function runMenu(el, options, start = 0) {
       sfx("ui", 0.6);
       res(i);
     }
+    const move = (d) => { set((idx + d + options.length) % options.length); sfx("ui", 0.3); };
     const m = {
       step() {
-        if (born) { born = false; return; }
-        if (wasPressed("up") || wasPressed("left")) { set((idx + options.length - 1) % options.length); sfx("ui", 0.3); }
-        if (wasPressed("down") || wasPressed("right")) { set((idx + 1) % options.length); sfx("ui", 0.3); }
-        // a confirm still held from skipping dialogue must not pick an option
-        if (wasPressed("confirm") && performance.now() - bornAt > 350) finish(idx);
+        const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+        if (hintDev !== input.last) { hintDev = input.last; hint.textContent = menuHint(o); }
+        // one direction from keys / d-pad / sticks (input.move already merges them); the bigger axis wins
+        const mx = input.move.x, my = input.move.y;
+        const d = Math.abs(my) >= Math.abs(mx) ? (my > 0.5 ? 1 : my < -0.5 ? -1 : 0) : (mx > 0.5 ? 1 : mx < -0.5 ? -1 : 0);
+        if (born) { born = false; dir = d; rep = MENU_REP0; return; } // a direction already held when the menu opens waits for its repeat
+        if (d !== dir) { dir = d; rep = MENU_REP0; if (d) move(d); }
+        else if (d && (rep -= dt) <= 0) { rep = MENU_REP; move(d); }
+        const armed = now - bornAt > 350; // a confirm still held from skipping dialogue must not pick an option
+        if (wasPressed("confirm") && armed) return finish(idx);
+        if (o.back != null && armed && (wasPressed("roll") || (o.menuKey == null && wasPressed("menu")))) return finish(o.back);
+        if (o.menuKey != null && armed && wasPressed("menu")) return finish(o.menuKey);
       },
     };
     game.menu = m;
@@ -477,7 +515,7 @@ function startScreen() {
         // D-228: the shared Gamjas studio intro takes the Gamjas step. play() starts its sound inside this same press (no
         // await before it); it picks full / short (seen in the last 7 days) / reduced (prefers-reduced-motion) by itself,
         // blocks keys, pointer and touch while it runs (our pad reading pauses on GamjasIntro.active), and a press skips it
-        const gp = GI.play({ base: "intro/", pixel: { w: W, h: H }, muted: !audio.bgmOn });
+        const gp = GI.play({ base: "intro/", pixel: { w: W, h: H }, muted: false }); // D-233 ②: the intro sound does not follow the music setting
         log("gamjas_intro");
         const mode = await gp;
         log("gamjas_intro_end " + mode);
@@ -1086,15 +1124,22 @@ function render() {
 }
 
 // ---------- screens ----------
+// D-233 ④: inside the site player (an iframe) say when the game pauses and resumes
+const tellParent = (what) => { try { if (window.parent && window.parent !== window) window.parent.postMessage({ gamjas: what }, "*"); } catch { /* cross-origin parent: postMessage itself never throws */ } };
 async function pauseMenu() {
   game.paused = true;
+  tellParent("pause");
   showCenter(`<div class="p-title">잠시 멈춤</div><div class="p-help" style="color:#e9c88a">${C.objective(game.state)}</div><div class="p-help" id="p-ctrl">${C.controlsHint()}</div>`); // UI-CH D-160: one line for the device in use
-  let i;
-  // the music toggle keeps the menu open so the change can be heard at once
-  while ((i = await runMenu($("center-opts"), ["계속하기", musicLabel(), "타이틀로"], i ?? 0)) === 1) toggleMusic();
+  let i = 0;
+  // the music and text-size toggles keep the menu open so the change shows at once; B / roll / ≡ / Esc = continue (D-233 ⑤)
+  for (;;) {
+    i = await runMenu($("center-opts"), ["계속하기", musicLabel(), textSizeLabel(), "타이틀로"], i, { back: 0, menuKey: 0 });
+    if (i === 1) toggleMusic(); else if (i === 2) toggleTextSize(); else break;
+  }
   hideCenter();
   game.paused = false;
-  if (i === 2) titleScreen();
+  tellParent("resume");
+  if (i === 3) titleScreen();
 }
 
 async function newGame() {
@@ -1131,7 +1176,9 @@ async function titleScreen() {
   $("title").classList.remove("hidden");
   const hasSave = !!readSave();
   const opts = hasSave ? ["이어하기", "새로 시작"] : ["새로 시작"];
-  const i = await runMenu($("title-opts"), opts);
+  let i;
+  // D-233 ⑥: the text size can be set before playing (the toggle keeps the menu open)
+  while ((i = await runMenu($("title-opts"), [...opts, textSizeLabel()], i ?? 0)) === opts.length) toggleTextSize();
   $("title").classList.add("hidden");
   if (hasSave && i === 0) await continueGame();
   else await newGame();
@@ -1187,6 +1234,36 @@ function step(now) {
 }
 
 // ---------- touch ----------
+// D-235: a floating stick. A touch anywhere on the left half (not on the buttons, menus, dialogue or the top strip) brings the
+// stick under the thumb; dragging moves the hero; letting go sends it back, translucent, to its resting spot. The same touch id
+// is followed over the whole screen, so the thumb can slide past the ring without losing input. The resting spot and the right
+// buttons share one height: landscape about 25 % of the screen above the bottom, at the sides of the game; portrait in the
+// middle of the empty band under the game.
+const vmin = () => Math.min(innerWidth, innerHeight) / 100;
+let stickRest = { x: 0, y: 0 };
+function placeTouch() {
+  const stick = $("stick"), tb = $("tbtns"), wrap = $("wrap");
+  if (!stick || !tb) return;
+  const v = vmin(), R = 18 * v, wr = wrap.getBoundingClientRect();
+  const land = innerWidth >= innerHeight;
+  let Y = land ? innerHeight * 0.75 : (wr.bottom + innerHeight) / 2;
+  Y = Math.max(R + 4, Math.min(innerHeight - R - 4, Y));
+  const side = wr.left; // the empty band beside the game (landscape)
+  const x = land && side >= 2 * R + 8 ? side / 2 : R + 4 * v;
+  stickRest = { x, y: Y };
+  // the attack button (bottom-left cell of the 2-column grid, 16 vmin) sits on the same line as the stick's centre
+  let bottom = innerHeight - (Y + 8 * v);
+  // portrait: the whole button grid stays in the band under the game (then the stick follows the attack button down)
+  if (!land && innerHeight - bottom - tb.offsetHeight < wr.bottom + 4) bottom = innerHeight - (wr.bottom + 4) - tb.offsetHeight;
+  bottom = Math.max(4, Math.min(innerHeight - tb.offsetHeight - 4, bottom));
+  tb.style.bottom = bottom + "px";
+  stickRest.y = Y = Math.max(R + 4, Math.min(innerHeight - R - 4, innerHeight - bottom - 8 * v));
+  if (!stick.classList.contains("live")) putStick(stickRest.x, stickRest.y);
+}
+function putStick(x, y) {
+  const st = $("stick"), R = st.offsetWidth / 2;
+  st.style.left = Math.round(x - R) + "px"; st.style.top = Math.round(y - R) + "px";
+}
 function initTouch() {
   const touch = $("touch"), stick = $("stick"), knob = $("knob");
   // UI-CH D-160: engine.js setLast() shows/hides the strip by the last-used device (a touch brings it back)
@@ -1198,17 +1275,30 @@ function initTouch() {
     input.touch.stick = l < 0.2 ? { x: 0, y: 0 } : { x: dx, y: dy };
     knob.style.transform = `translate(${dx * sc.R * 0.55}px,${dy * sc.R * 0.55}px)`;
   };
-  stick.addEventListener("pointerdown", (e) => {
+  const NOT_STICK = "button, .opts, #dlg, #warp, #tbtns, #rotate-hint";
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch" || sid != null) return;
+    if (e.clientX >= innerWidth / 2 || e.clientY < innerHeight * 0.12) return; // the right half is the buttons'; the top strip stays free
+    if (e.target && e.target.closest && e.target.closest(NOT_STICK)) return;
+    if ($("touch").classList.contains("hidden")) return;
     sid = e.pointerId;
-    const r = stick.getBoundingClientRect();
-    sc = { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 };
-    stick.setPointerCapture(sid);
+    const R = stick.offsetWidth / 2;
+    // the ring stays on the screen; the centre is where the thumb landed (clamped by the ring)
+    const cx = Math.max(R + 2, Math.min(innerWidth / 2 - R, e.clientX)), cy = Math.max(R + 2, Math.min(innerHeight - R - 2, e.clientY));
+    stick.classList.add("live");
+    putStick(cx, cy);
+    sc = { x: cx, y: cy, R };
     moveStick(e);
   });
-  stick.addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); });
-  const end = (e) => { if (e.pointerId === sid) { sid = null; input.touch.stick = { x: 0, y: 0 }; knob.style.transform = ""; } };
-  stick.addEventListener("pointerup", end);
-  stick.addEventListener("pointercancel", end);
+  addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); });
+  const end = (e) => {
+    if (e.pointerId !== sid) return;
+    sid = null; input.touch.stick = { x: 0, y: 0 }; knob.style.transform = "";
+    stick.classList.remove("live");
+    putStick(stickRest.x, stickRest.y);
+  };
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
   for (const b of touch.querySelectorAll("button[data-a]")) {
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault(); e.stopPropagation();
@@ -1218,6 +1308,8 @@ function initTouch() {
     });
   }
   $("dlg").addEventListener("pointerdown", () => input.pressed.add("confirm"));
+  game.touchReady = true; placeTouch();
+  onLastChange(() => requestAnimationFrame(placeTouch)); // the strip just appeared: sizes are known now
 }
 
 // ---------- boot ----------
@@ -1228,6 +1320,7 @@ async function boot() {
   addEventListener("keydown", unlock);
   addEventListener("pointerdown", unlock);
   requestAnimationFrame(frame);
+  rotateHint(); // D-233 ⑥
   if (window.GamjasIntro) window.GamjasIntro.preload({ base: "intro/" }); // D-228: the intro atlas loads from the start
   const sp = logoReady.then(startScreen); // D-227 (was the D-222 splash): tap to start -> logos, while the assets load
   try {
@@ -1244,6 +1337,22 @@ boot();
 
 // ---------- background music on/off (M key, or the pause menu) ----------
 function musicLabel() { return `배경음악: ${audio.bgmOn ? "켜짐" : "꺼짐"}`; }
+// D-233 ⑥: text size 보통 / 크게 (remembered); phones keep dialogue and menu text at 16 px or more (CSS --fsmin / --fz)
+const TEXT_KEY = "ashen-textsize";
+let textBig = localStorage.getItem(TEXT_KEY) === "big";
+function textSizeLabel() { return `글자 크기: ${textBig ? "크게" : "보통"}`; }
+function applyTextSize() {
+  const coarse = matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
+  const fz = textBig ? 1.25 : 1, wrap = $("wrap");
+  wrap.style.setProperty("--fz", fz);
+  wrap.style.setProperty("--fsmin", coarse ? Math.round(16 * fz) + "px" : "0px");
+}
+function toggleTextSize() {
+  textBig = !textBig;
+  try { localStorage.setItem(TEXT_KEY, textBig ? "big" : "normal"); } catch { /* storage blocked */ }
+  applyTextSize();
+}
+applyTextSize();
 function toggleMusic() {
   setBgmOn(!audio.bgmOn);
   game.toast(musicLabel() + "  (M)", 1.6);
