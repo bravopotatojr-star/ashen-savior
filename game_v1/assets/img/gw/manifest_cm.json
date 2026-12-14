@@ -1,0 +1,97 @@
+{
+    "gw_cm_toro_idle":  {
+                            "w":  18.75,
+                            "h":  40,
+                            "k":  4
+                        },
+    "gw_cm_toro_startle":  {
+                               "w":  22.5,
+                               "h":  41,
+                               "k":  4
+                           },
+    "gw_cm_toro_run":  {
+                           "w":  25.75,
+                           "h":  38,
+                           "k":  4
+                       },
+    "gw_cm_rel_idle":  {
+                           "w":  19.5,
+                           "h":  41,
+                           "k":  4
+                       },
+    "gw_cm_rel_startle":  {
+                              "w":  23.5,
+                              "h":  42,
+                              "k":  4
+                          },
+    "gw_cm_rel_run":  {
+                          "w":  27.75,
+                          "h":  39,
+                          "k":  4
+                      },
+    "gw_cm_ronin_idle":  {
+                             "w":  14.75,
+                             "h":  39,
+                             "k":  4
+                         },
+    "gw_cm_ronin_startle":  {
+                                "w":  22.25,
+                                "h":  38,
+                                "k":  4
+                            },
+    "gw_cm_ronin_run":  {
+                            "w":  23.0,
+                            "h":  37,
+                            "k":  4
+                        },
+    "gw_cm_doc_idle":  {
+                           "w":  23.0,
+                           "h":  40,
+                           "k":  4
+                       },
+    "gw_cm_doc_startle":  {
+                              "w":  25.75,
+                              "h":  40,
+                              "k":  4
+                          },
+    "gw_cm_doc_run":  {
+                          "w":  27.0,
+                          "h":  38,
+                          "k":  4
+                      },
+    "gw_cm_sifu_idle":  {
+                            "w":  12.5,
+                            "h":  36,
+                            "k":  4
+                        },
+    "gw_cm_sifu_leap":  {
+                            "w":  29.25,
+                            "h":  28,
+                            "k":  4
+                        },
+    "gw_cm_sifu_punch":  {
+                             "w":  28.5,
+                             "h":  32,
+                             "k":  4
+                         },
+    "gw_cm_sifu_land":  {
+                            "w":  26.0,
+                            "h":  31,
+                            "k":  4
+                        },
+    "gw_cm_puff":  {
+                       "w":  24,
+                       "h":  24,
+                       "k":  4
+                   },
+    "gw_cm_sifu_kick":  {
+                            "w":  28.25,
+                            "h":  30,
+                            "k":  4
+                        },
+    "gw_cm_sifu_nose":  {
+                            "w":  16.25,
+                            "h":  36,
+                            "k":  4
+                        }
+}

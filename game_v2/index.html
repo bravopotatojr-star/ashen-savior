@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>재의 구원자 — 들판</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="screen"></canvas>
+  <div id="cg" class="hidden"></div>
+  <div id="bars"><i></i><i></i></div>
+  <div id="fader"></div>
+  <div id="hud" class="hidden">
+    <div id="hearts"></div>
+    <div id="lvbox"><span id="lv">LV 1</span><div id="exp"><i id="expfill"></i></div></div>
+    <div id="goal"></div>
+  </div>
+  <div id="boss" class="hidden">
+    <div id="boss-name"></div>
+    <div id="boss-shield"><i id="shieldfill"></i></div>
+    <div id="boss-bar"><i id="bossfill"></i></div>
+  </div>
+  <div id="prompt" class="hidden"></div>
+  <button id="warp" class="hidden" type="button"></button>
+  <div id="reticle" class="hidden"></div>
+  <div id="area"></div>
+  <div id="bosscard"></div>
+  <div id="toast"></div>
+  <div id="title" class="hidden">
+    <h1>재의 구원자</h1>
+    <p class="sub">ASHEN SAVIOR · 들판</p>
+    <div id="title-opts" class="opts"></div>
+    <p id="title-seen" class="seen"></p>
+  </div>
+  <div id="dlg" class="hidden">
+    <div id="dlg-name"></div>
+    <div id="dlg-text"></div>
+    <div id="dlg-opts" class="opts"></div>
+    <div id="dlg-next">▼</div>
+  </div>
+  <div id="center" class="hidden">
+    <div id="center-text"></div>
+    <div id="center-opts" class="opts"></div>
+  </div>
+  <div id="loading">불러오는 중…</div>
+</div>
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="tbtns">
+    <button data-a="menu" class="small">≡</button>
+    <button data-a="lock" class="small">◎</button>
+    <button data-a="summon" id="tsummon" class="small hidden">鐵</button>
+    <button data-a="interact">조사</button>
+    <button data-a="roll">구르기</button>
+    <button data-a="attack" class="big">공격</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

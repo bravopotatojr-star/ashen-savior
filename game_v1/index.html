@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>재의 구원자</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="screen" width="680" height="510"></canvas>
+  <div id="toast"></div>
+  <div id="card" class="hidden"></div>
+  <button id="warp" class="hidden"></button>
+  <div id="title" class="hidden">
+    <h1>재의 구원자</h1>
+    <p class="sub">ASHEN SAVIOR</p>
+    <div id="title-opts" class="opts"></div>
+    <p id="title-seen" class="seen"></p>
+  </div>
+  <div id="dlg" class="hidden">
+    <div id="dlg-name"></div>
+    <div id="dlg-text"></div>
+    <div id="dlg-opts" class="opts"></div>
+    <div id="dlg-next">▼</div>
+  </div>
+  <div id="center" class="hidden">
+    <div id="center-text"></div>
+    <div id="center-opts" class="opts"></div>
+  </div>
+  <div id="loading">불러오는 중…</div>
+</div>
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="tbtns">
+    <button data-a="menu" class="small">≡</button>
+    <button data-a="interact">조사</button>
+    <button data-a="roll">구르기</button>
+    <button data-a="attack" class="big">공격</button>
+    <button data-a="summon" class="summon hidden" id="tsummon">鐵</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

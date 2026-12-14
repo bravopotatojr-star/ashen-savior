@@ -1,0 +1,1098 @@
+// Game state machine, main loop, rendering, UI, dialogue, save/load.
+import {
+  W, H, IMG, toScreen, loadAssets, initInput, updateInput, endFrameInput, wasPressed, input,
+  initAudio, playBgm, setReverb, sfx, pixelText, norm, blip, setBgmOn, audio, onLastChange,
+} from "./engine.js";
+import { ROOMS, buildRoom, drawFloor, roomDrawables, exitAt, arrivalPoint, EDGE } from "./world.js";
+import * as A from "./actors.js";
+import * as C from "./content.js";
+import * as M from "./mood.js";
+import * as GW from "./gwevent.js";
+import * as CM from "./cheolmissile.js"; // the reward magic after the plaza win (DESIGN_ADD 5, EV-W3)
+import { storyVoice, preloadStoryVoice } from "./storyvoice.js"; // AU-5 story voices (D-127 3: 11 core lines)
+import { frameOf, stride } from "./anim3.js"; // WP-13 lane 2: NPC idle/walk frames
+
+const SAVE_KEY = "ashen-savior-save-v1", META_KEY = "ashen-savior-meta-v1";
+const $ = (id) => document.getElementById(id);
+const canvas = $("screen");
+const g = canvas.getContext("2d");
+const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
+const bg = buf.getContext("2d");
+const darkC = document.createElement("canvas"); darkC.width = W; darkC.height = H;
+const dg = darkC.getContext("2d");
+g.imageSmoothingEnabled = false; bg.imageSmoothingEnabled = false;
+
+const AREA_BGM = { village: "village", mon: "dungeon", forest: "forest", tomb: "tomb", seoul: "village" };
+// AU-2 room reverb (DESIGN_ADD 7.3, same table as V1): [send, tail seconds] by room, then by area
+const VERB_ROOM = { v0: [0.12, 1.6], f5: [0.18, 1.4], t2: [0.3, 2.4], t3: [0.28, 3.0], gw: [0.08, 1.2] };
+const VERB_AREA = { village: [0.06, 0.8], river: [0.06, 0.8], mon: [0.25, 2.2], forest: [0.1, 1.0], tomb: [0.35, 2.6], seoul: [0.08, 1.2] };
+const isActive = (e) => !e.dead && !["kneel", "down", "dying"].includes(e.state);
+
+export const game = {
+  mode: "loading", state: null, room: null, player: null, enemies: [], npcs: [], objs: [], shots: [], fx: [],
+  time: 0, scripting: 0, dialog: null, menu: null, cg: null, fadeV: 1, fadeTarget: 1, fadeSpeed: 1, fadeRes: null,
+  shakeT: 0, shakeA: 0, flinchT: 0, paused: false, msgCool: 0, feathers: null,
+};
+window.__game = game;
+
+// ---------- layout ----------
+// One game px = k whole device px; the rest of the window stays black.
+let layoutKey = "";
+function layout() {
+  const dpr = window.devicePixelRatio || 1;
+  const dw = Math.floor(innerWidth * dpr + 1e-3), dh = Math.floor(innerHeight * dpr + 1e-3); // guard dpr float error
+  let k = Math.floor(Math.min(dw / W, dh / H));
+  if (k < 1) k = Math.min(dw / W, dh / H); // window smaller than the game: fractional fallback
+  const pw = Math.round(W * k), ph = Math.round(H * k); // size in device px
+  const wrap = $("wrap");
+  // top-left corner snapped to a device pixel
+  wrap.style.left = Math.floor((dw - pw) / 2) / dpr + "px";
+  wrap.style.top = Math.floor((dh - ph) / 2) / dpr + "px";
+  wrap.style.width = pw / dpr + "px";
+  wrap.style.height = ph / dpr + "px";
+  wrap.style.setProperty("--s", pw / dpr / W);
+  game.pixelScale = { k, dpr, devW: pw, devH: ph };
+  layoutKey = innerWidth + "x" + innerHeight + "@" + dpr;
+}
+addEventListener("resize", layout);
+layout();
+// per-frame guard: zoom, screen moves and hidden tabs can change size/ratio without a resize event
+(function watchLayout() {
+  if (innerWidth + "x" + innerHeight + "@" + (window.devicePixelRatio || 1) !== layoutKey) layout();
+  requestAnimationFrame(watchLayout);
+})();
+function toCanvas(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  return { x: ((cx - r.left) / r.width) * W, y: ((cy - r.top) / r.height) * H };
+}
+
+// ---------- helpers ----------
+game.wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+game.fade = (to, dur = 0.4) => new Promise((res) => {
+  if (game.fadeRes) { const r = game.fadeRes; game.fadeRes = null; r(); }
+  game.fadeTarget = to;
+  game.fadeSpeed = 1 / Math.max(0.01, dur);
+  if (game.fadeV === to) res(); else game.fadeRes = res;
+});
+game.script = async (fn) => {
+  game.scripting++;
+  try { await fn(); } catch (e) { console.error(e); }
+  finally { game.scripting = Math.max(0, game.scripting - 1); }
+};
+game.shake = (a, t) => { game.shakeA = Math.max(game.shakeA * (game.shakeT > 0 ? 1 : 0), a); game.shakeT = Math.max(game.shakeT, t); };
+game.hitstop = (t) => { game.hitstopT = Math.max(game.hitstopT || 0, t); };
+const SLOW = 1.1; // seconds of slow motion after a boss falls
+// a white flash over the whole screen (lightning, blinding light)
+game.whiteFlash = (a, dur) => { game.wfA = a; game.wfDur = dur; game.wfT = game.time; };
+let toastTimer = 0, toastFn = null;
+// text may be a function (UI-CH D-160 1.2): a control prompt is rebuilt in place when the device changes, time left unchanged
+game.toast = (text, secs = 2.2) => {
+  const el = $("toast");
+  toastFn = typeof text === "function" ? text : null;
+  el.textContent = toastFn ? toastFn() : text;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove("show"); toastFn = null; }, secs * 1000); // D-161 (나): the old fixed 3.4 s timer cut every longer toast short
+};
+onLastChange(() => {
+  if (toastFn && $("toast").classList.contains("show")) $("toast").textContent = toastFn();
+  const ph = document.getElementById("p-ctrl"); // the pause menu's help line
+  if (ph) ph.textContent = C.controlsHint();
+});
+// say so when a pad shows up or drops, so it is clear whether the game sees it
+window.addEventListener("gamepadconnected", (e) => game.toast("게임패드 연결됨", 2.5));
+window.addEventListener("gamepaddisconnected", () => game.toast("게임패드 연결 끊김", 2.5));
+game.spark = (x, y, n = 4, col = "#e8dcc0") => {
+  const s = toScreen(x, y);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 40;
+    game.fx.push({ kind: "spark", sx: s.x, sy: s.y - 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0, dur: 0.35, col });
+  }
+};
+game.witherAround = (x, y, r) => {
+  const w = game.room.withered;
+  for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) {
+    if (Math.hypot(i + 0.5 - x, j + 0.5 - y) < r) w[`${i},${j}`] = true;
+  }
+};
+game.heal = (n) => {
+  const st = game.state;
+  st.hp = Math.min(st.maxHp, st.hp + n);
+  A.healArrows(game, 5);
+  sfx("heal", 0.7);
+};
+const needExp = (lv) => 5 + 3 * lv;
+game.gainExp = (n) => {
+  const st = game.state;
+  st.exp += n;
+  while (st.exp >= needExp(st.lv)) {
+    st.exp -= needExp(st.lv);
+    st.lv++;
+    st.maxHp = Math.min(20, st.maxHp + 1);
+    st.hp = Math.min(st.maxHp, st.hp + 1);
+    game.flinchT = 0.12;
+    game.witherAround(game.player.x, game.player.y, 1.8);
+    setTimeout(() => sfx("levelup", 0.8), 250);
+  }
+};
+game.hurtPlayer = (dmg, src) => {
+  const p = game.player, st = game.state;
+  // trap arrows (pierce) still hit a rolling hero: only the hurt grace protects from them
+  const graceLeft = (p.hurtUntil || 0) > game.time;
+  const shielded = p.iframes > 0 && !(src && src.pierce && p.state === "roll" && !graceLeft);
+  if (shielded || p.state === "dead" || game.scripting > 0) return false;
+  st.hp = Math.max(0, st.hp - dmg);
+  p.iframes = 0.9;
+  p.hurtUntil = game.time + 0.9;
+  p.flash = 0.12;
+  sfx(dmg >= 2 ? "hero_eff_hurt_big" : "hero_eff_hurt", 0.9); // AU-3 (lane 2): the hero's own pain (rotates _2)
+  const d = norm(p.x - src.x, p.y - src.y);
+  p.knock = { x: d.x * 5, y: d.y * 5 };
+  if (p.state !== "roll") { p.state = "hurt"; p.t = 0; }
+  game.shake(2, 0.15);
+  if (st.hp <= 0) { p.state = "dead"; p.t = 0; game.deathT = game.time; game.updateBgm(); sfx("hero_down", 0.9); /* AU-3 (lane 2): the hero falls */ game.script(death); }
+  return true;
+};
+game.enemyDown = (e) => {
+  // a boss or a cultist going down: white flash, a hard shake, a long hit-stop, slow motion, a burst of ash
+  if (e.boss || e.cultist) {
+    game.whiteFlash(0.55, 0.45); game.shake(4, 0.45);
+    // foes that kneel get a scripted frozen beat instead (content.js); ones that die fall in slow motion
+    if (!e.cultist && !["bear", "leader"].includes(e.type)) { game.hitstop(0.3); game.slowT = SLOW; }
+    sfx("die", 0.7, 0.55); sfx("clang", 0.35, 0.4);
+    M.burst(e.x, e.y, 22, true);
+  } else M.burst(e.x, e.y, 10);
+  if (C.onEnemyDown(game, e)) return;
+  e.state = "dying"; e.t = 0;
+  A.fallSfx(e, 0.8); // AU-3 (lane 2): beasts / people / skeletons fall with their own sound
+  game.hitstop(0.12);
+  game.shake(3, 0.2);
+  if (e.kb) { e.kb.x *= 2; e.kb.y *= 2; }
+  A.killArrows(game, e.x, e.y, 4);
+  game.gainExp(e.exp);
+};
+game.finishCultist = (e) => {
+  M.burst(e.x, e.y, 16, true);
+  e.state = "dying"; e.t = 0; e.flash = 0.3;
+  sfx("hit");
+  A.fallSfx(e, 0.9); // AU-3 (lane 2)
+  game.state.cult[e.cultist] = "dead";
+  game.hitstop(0.12);
+  A.killArrows(game, e.x, e.y, 7);
+  game.shake(2, 0.2);
+  game.gainExp(8);
+  game.updateBgm();
+};
+game.updateBgm = () => {
+  if (!game.room) return;
+  const def = game.room.def;
+  let b = def.bgm;
+  if (b === "boss" && !game.enemies.some((e) => e.boss && isActive(e))) b = AREA_BGM[def.area];
+  // before a boss is introduced the music drops out: silence, then the sting and the fight
+  else if (b === "boss" && game.enemies.some((e) => e.boss && e.frozen && !e.introduced && isActive(e))) b = "none";
+  if (game.deathT != null) b = "none";
+  playBgm(b);
+};
+
+// ---------- dialogue ----------
+const dlg = $("dlg"), dlgName = $("dlg-name"), dlgText = $("dlg-text"), dlgOpts = $("dlg-opts"), dlgNext = $("dlg-next");
+function parseLine(s) {
+  const m = s.match(/^([^:：(]{1,8})[:：]\s*(.*)$/);
+  return m ? { name: m[1], text: m[2] } : { name: "", text: s };
+}
+game.say = async (lines) => {
+  // two scripts talking at once must not overwrite each other (the first would never resolve and the game would freeze)
+  while (game.dialog) await game.wait(0.05);
+  return new Promise((res) => {
+  lines = [].concat(lines);
+  game.dialog = { lines, i: 0, shown: 0, res, born: true };
+  showDialogLine();
+  dlg.classList.remove("hidden");
+  });
+};
+// who is speaking: a name prefix ("촌장: …") or the NPC being talked to
+const NAME_SPR = {
+  "촌장": "elder", "어부": "fisher", "대장장이": "smith", "여관 주인": "innkeeper", "마을 여자": "villager_f", "마을 남자": "villager_m", "마을 사람": "villager_m",
+  "사내아이": "kid_boy", "계집아이": "kid_girl", "교단원": "cultist", "문지기 기사": "gateknight", "짐승지기": "owner", "마녀": "witch", "우두머리": "messenger", "나그네": "messenger",
+};
+// each voice has its own pitch; the hero's thoughts and narration stay silent-ish and low
+const VOICE = { fisher: 1.15, elder: 0.8, smith: 0.62, innkeeper: 0.95, villager_m: 0.9, villager_f: 1.25, kid_boy: 1.55, kid_girl: 1.7, owner: 0.7, messenger: 1.1, gateknight: 0.58, cultist: 1.0, bandit: 0.85, witch: 1.32 };
+const dlgFace = document.createElement("canvas");
+dlgFace.id = "dlg-face"; dlgFace.width = 22; dlgFace.height = 22;
+dlg.insertBefore(dlgFace, dlg.firstChild);
+function drawFace(spr) {
+  const fg = dlgFace.getContext("2d");
+  fg.clearRect(0, 0, 22, 22);
+  const im = spr && IMG.spr[spr];
+  if (!im) { dlg.classList.remove("has-face"); return; }
+  dlg.classList.add("has-face");
+  // the head: the top of the front sprite
+  const w = Math.min(im.width, 22);
+  fg.drawImage(im, Math.round((im.width - w) / 2), 0, w, 22, Math.round((22 - w) / 2), 1, w, 22);
+}
+function showDialogLine() {
+  const d = game.dialog;
+  const l = parseLine(d.lines[d.i]);
+  d.cur = l; d.shown = 0; d.wait = 0; d.lastCh = -1;
+  d.voiced = storyVoice(d.lines[d.i]); // AU-5: the line's English voice (the previous one stops); a voiced line has no letter blips
+  const spr = (NAME_SPR[l.name] || (l.name ? null : game.speaker) || "").replace("_kneel", "") || null;
+  // narration in parentheses or plain description lines get no face
+  const narr = !l.name && (/^[(（…]/.test(l.text) || !game.speaker);
+  d.spr = narr ? null : spr;
+  d.pitch = d.spr ? (VOICE[d.spr] || 1) : 0.5;
+  drawFace(d.spr);
+  dlgName.textContent = l.name;
+  dlgName.style.display = l.name ? "" : "none";
+  dlgText.textContent = "";
+  dlgOpts.innerHTML = "";
+  dlgNext.style.visibility = "hidden";
+}
+function stepDialog(dt) {
+  const d = game.dialog;
+  if (d.born) { d.born = false; return; }
+  const full = d.cur.text.length;
+  if (d.shown < full) {
+    if (wasPressed("confirm")) { d.shown = full; }
+    else if (d.wait > 0) d.wait -= dt;
+    else {
+      d.shown = Math.min(full, d.shown + dt * 30);
+      const i = Math.floor(d.shown) - 1;
+      if (i > d.lastCh) {
+        d.lastCh = i;
+        const ch = d.cur.text[i];
+        // a beat after punctuation, so lines breathe
+        if (/[.?!…]/.test(ch)) d.wait = 0.22; else if (/[,，]/.test(ch)) d.wait = 0.1;
+        if (ch !== " " && i % 2 === 0 && !d.voiced) blip(d.pitch, d.spr ? 1 : 0.5);
+      }
+    }
+    dlgText.textContent = d.cur.text.slice(0, Math.floor(d.shown));
+    if (d.shown >= full) dlgNext.style.visibility = "visible";
+    return;
+  }
+  if (wasPressed("confirm")) {
+    d.i++;
+    if (d.i >= d.lines.length) {
+      game.dialog = null; storyVoice(null); // AU-5: the box closes, the voice stops
+      dlg.classList.add("hidden");
+      d.res();
+    } else showDialogLine();
+  }
+}
+function runMenu(el, options, start = 0) {
+  return new Promise((res) => {
+    el.innerHTML = "";
+    let idx = start, born = true;
+    const bornAt = performance.now();
+    const btns = options.map((o, i) => {
+      const b = document.createElement("button");
+      b.className = "opt";
+      b.innerHTML = o;
+      b.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); ev.preventDefault(); finish(i); });
+      b.addEventListener("mouseenter", () => set(i));
+      el.appendChild(b);
+      return b;
+    });
+    const set = (i) => { idx = i; btns.forEach((b, k) => b.classList.toggle("sel", k === idx)); };
+    set(start);
+    function finish(i) {
+      if (game.menu !== m) return;
+      game.menu = null;
+      el.innerHTML = "";
+      sfx("ui", 0.6);
+      res(i);
+    }
+    const m = {
+      step() {
+        if (born) { born = false; return; }
+        if (wasPressed("up") || wasPressed("left")) { set((idx + options.length - 1) % options.length); sfx("ui", 0.3); }
+        if (wasPressed("down") || wasPressed("right")) { set((idx + 1) % options.length); sfx("ui", 0.3); }
+        // a confirm still held from skipping dialogue must not pick an option
+        if (wasPressed("confirm") && performance.now() - bornAt > 350) finish(idx);
+      },
+    };
+    game.menu = m;
+  });
+}
+game.choose = async (prompt, options) => {
+  const l = parseLine(prompt || "");
+  dlg.classList.remove("hidden");
+  dlgName.textContent = l.name;
+  dlgName.style.display = l.name ? "" : "none";
+  dlgText.textContent = l.text;
+  dlgNext.style.visibility = "hidden";
+  storyVoice(prompt || null); // AU-5: the choose prompt is voiced too (D-127 4)
+  const i = await runMenu(dlgOpts, options);
+  storyVoice(null);
+  dlg.classList.add("hidden");
+  return i;
+};
+game.cut = async (name, lines) => {
+  await game.fade(1, 0.5);
+  game.cg = name;
+  await game.fade(0, 0.7);
+  if (lines && lines.length) await game.say(lines);
+};
+// ---------- staging: room title cards and boss introductions ----------
+// a new region gets a full title card (region line + room name); rooms inside it get the small toast
+const REGION = { village: "land", river: "land", mon: "mon", forest: "forest", tomb: "tomb", seoul: "seoul" };
+const REGION_LABEL = { land: "재의 땅", mon: "첫 번째 은신처", forest: "두 번째 은신처", tomb: "세 번째 은신처", seoul: "빛의 문 너머" };
+function roomCard(id, prevId) {
+  const reg = REGION[ROOMS[id].area], prev = prevId && REGION[ROOMS[prevId].area];
+  if (reg === prev) { game.toast(ROOMS[id].name); return; }
+  $("toast").classList.remove("show");
+  showCard("roomcard", REGION_LABEL[reg] || "", ROOMS[id].name);
+}
+function showCard(elId, sub, name) {
+  const el = $(elId);
+  if (elId === "bosscard") $("roomcard").classList.remove("show");
+  el.querySelector(".c-sub").textContent = sub;
+  el.querySelector(".c-name").textContent = name;
+  el.classList.remove("show");
+  void el.offsetWidth; // restart the animation
+  el.classList.add("show");
+}
+const BOSS_CARD = {
+  gateknight: ["교단의 문을 지키는 자", "문지기 기사"], bear: ["짐승지기가 기른 짐승", "숯쟁이의 곰"], axechief: ["숲길의 양날도끼", "산적 두목"],
+  wolf: ["선돌 사이의 전설", "흰 늑대"], witch: ["옛 왕의 묘실을 지키는 자", "무덤의 마녀"], leader: ["재의 제단에서 함께 깨어난 자", "교단의 우두머리"],
+};
+// the beat before a boss fight: bars, a low boom and a flash, the name card, then the music comes in
+game.bossIntro = async (e) => {
+  if (!e || e.introduced) return;
+  const card = BOSS_CARD[e.type];
+  game.bossCardUntil = game.time + 1.9;
+  sfx("door", 0.9, 0.4); sfx("clang", 0.45, 0.45);
+  game.whiteFlash(0.35, 0.3);
+  game.shake(3, 0.35);
+  if (card) showCard("bosscard", card[0], card[1]);
+  await game.wait(0.55);
+  e.introduced = true;
+  game.updateBgm();
+  await game.wait(1.15);
+};
+function showCenter(html) { $("center-text").innerHTML = html; $("center").classList.remove("hidden"); }
+function hideCenter() { $("center").classList.add("hidden"); $("center-opts").innerHTML = ""; }
+
+game.endCard = async (label, name, loop = false) => {
+  await game.fade(1, 1.5);
+  game.cg = null; game.room = null; game.mode = "end";
+  game.endLabel = label;
+  const meta = loadMeta();
+  meta.endings = meta.endings || {};
+  meta.endings[label] = true;
+  if (loop) meta.loops = (meta.loops || 0) + 1;
+  saveMeta(meta);
+  localStorage.removeItem(SAVE_KEY);
+  showCenter(`<div class="end-l">${label}</div><div class="end-n">${name}</div>`);
+  await runMenu($("center-opts"), [loop ? "다시 깨어난다" : "처음으로"]);
+  hideCenter();
+  await rollCredits(); // D-220/D-221: every ending (A too, each time) -> credits -> title; A's loop count is already saved
+  setTimeout(titleScreen, 0);
+};
+
+// ---------- end credits (D-220, D-221) ----------
+// black screen, rolls bottom -> top in whole game pixels, Korean | English side by side, role names only.
+// hold confirm/attack (keys, pad A, a held tap) = x6; once the credits were seen to the end, one press skips.
+// D-222: the production logo, the pixel PNG at a whole game-pixel scale (image px = game px, halved by whole steps if wider than 80% of the screen); text stand-in if the file is missing
+const LOGO_SRC = "assets/img/ui/logo_genius_sut.png";
+const LOGO = { img: null, w: 0, h: 0 };
+const logoReady = new Promise((r) => {
+  const im = new Image();
+  im.onload = () => { const d = Math.ceil(im.naturalWidth / (W * 0.8)) || 1; LOGO.img = im; LOGO.w = Math.round(im.naturalWidth / d); LOGO.h = Math.round(im.naturalHeight / d); r(); };
+  im.onerror = () => r();
+  im.src = LOGO_SRC;
+});
+function logoHtml() {
+  return LOGO.img ? `<img class="logo-img" src="${LOGO_SRC}" alt="Genius 숯" style="width:calc(var(--s) * ${LOGO.w}px);height:calc(var(--s) * ${LOGO.h}px)">`
+    : `<div class="logo-txt">Genius 숯<b>.</b></div>`;
+}
+// D-222: the production splash before the title (~1.5 s, any key / button / tap skips; the audio unlock listeners stay as they are)
+function splash() {
+  return new Promise((res) => {
+    const el = document.createElement("div");
+    el.id = "splash";
+    el.innerHTML = `<div class="in">${logoHtml()}</div>`;
+    $("wrap").appendChild(el);
+    let done = false;
+    const end = () => {
+      if (done) return; done = true;
+      el.remove(); game.splash = null; clearTimeout(tm);
+      removeEventListener("keydown", end); removeEventListener("pointerdown", end);
+      res();
+    };
+    const tm = setTimeout(end, 1500);
+    addEventListener("keydown", end); addEventListener("pointerdown", end);
+    game.splash = end; // a pad button: seen in step() through input.pressed
+  });
+}
+const CREDITS = [
+  ["logo"],
+  ["one head", "Production: Genius 숯"],
+  ["gap"],
+  ["title", "재의 구원자", "ASHEN SAVIOR"],
+  ["gap"],
+  ["sec", "기획·연출", "Direction & Design"], ["row", "감독 협의회", "Directors' Council"],
+  ["sec", "그림", "Art"], ["row", "이미지 담당", "Image Lane"],
+  ["sec", "소리·음악", "Sound & Music"], ["row", "오디오 담당", "Audio Lane"],
+  ["sec", "음성 (영어)", "Voices (English)"], ["row", "오디오 담당", "Audio Lane"],
+  ["sec", "프로그래밍", "Programming"], ["row", "코드 레인", "Code Lane"],
+  ["sec", "도구", "Tools"], ["row", "로컬 AI 그림·음성·음악 생성", "Local AI image, voice & music generation"], ["row", "AI 코딩 도우미 Claude", "AI coding assistant Claude"],
+  ["gap"], ["gap"],
+  ["end", "재의 구원자", "ASHEN SAVIOR"],
+  ["end2", "감사합니다", "Thank you for playing"],
+  ["one copy", "© Genius 숯"],
+];
+const CREDITS_SECS = 47, CREDITS_HOLD = 3, CREDITS_FF = 6;
+let creditsTouch = false;
+function rollCredits() {
+  return new Promise((res) => {
+    const box = $("credits"), roll = $("credits-roll"), skip = $("credits-skip");
+    roll.innerHTML = CREDITS.map(([k, ko, en]) => k === "gap" ? `<div class="cr-gap"></div>`
+      : k === "logo" ? `<div class="cr-one cr-logo">${logoHtml()}</div>`
+      : k.startsWith("one ") ? `<div class="cr-one cr-${k.slice(4)}">${ko}</div>`
+      : `<div class="cr-${k}"><span class="ko">${ko}</span><span class="en">${en}</span></div>`).join("");
+    const canSkip = !!loadMeta().creditsSeen;
+    skip.textContent = canSkip ? "한 번 누르면 건너뜀 / Press to skip" : "";
+    box.classList.remove("hidden");
+    // in game px: start just below the screen, stop when the closing block sits mid-screen
+    const s0 = parseFloat(getComputedStyle($("wrap")).getPropertyValue("--s")) || 1;
+    const endEl = roll.querySelector(".cr-end");
+    const endMid = (endEl.offsetTop + (roll.scrollHeight - endEl.offsetTop) / 2) / s0;
+    const from = -H, to = Math.round(endMid - H / 2), speed = (to - from) / CREDITS_SECS;
+    let y = from, hold = 0, done = false;
+    const put = () => { roll.style.transform = `translateY(calc(var(--s) * ${-Math.round(y)}px))`; };
+    put();
+    const log = (o) => { const L = window.__creditsLog; if (L) L.push({ ...o, t: +game.time.toFixed(2) }); };
+    const finish = (skipped) => {
+      if (done) return; done = true;
+      game.credits = null;
+      if (!skipped) { const m = loadMeta(); m.creditsSeen = true; saveMeta(m); }
+      box.classList.add("hidden");
+      log({ ev: "credits_end", skipped });
+      res();
+    };
+    game.credits = {
+      get y() { return y; }, from, to, canSkip,
+      step(dt) {
+        if (canSkip && wasPressed("confirm")) return finish(true);
+        const held = input.keys.has("attack") || input.keys.has("confirm") || !!input.pad.prev[0] || creditsTouch;
+        const k = held ? CREDITS_FF : 1;
+        if (y < to) { y = Math.min(to, y + speed * dt * k); put(); }
+        else if ((hold += dt * k) >= CREDITS_HOLD) finish(false);
+      },
+    };
+    log({ ev: "credits_start", canSkip });
+  });
+}
+for (const ev of ["pointerdown", "pointerup", "pointercancel", "pointerleave"]) $("credits").addEventListener(ev, (e) => {
+  creditsTouch = ev === "pointerdown";
+  if (ev === "pointerdown") { e.preventDefault(); input.pressed.add("confirm"); }
+});
+
+// ---------- save ----------
+function loadMeta() { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch { return {}; } }
+function saveMeta(m) { localStorage.setItem(META_KEY, JSON.stringify(m)); }
+game.saveGame = () => {
+  const p = game.player;
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ state: game.state, room: game.room.id, pos: { x: p.x, y: p.y } }));
+};
+function readSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } }
+
+function freshState(weapon, loop) {
+  return {
+    weapon, lv: 1, exp: 0, hp: 6, maxHp: 6, smith: 0, smithGiven: [false, false], progress: 0,
+    cult: { raider: null, gate: null, owner: null, guard: null }, cleared: {}, withered: {}, herbs: {},
+    flags: {}, notes: {}, mural: [2, 0, 3, 1], loop, river: null,
+  };
+}
+
+// ---------- rooms ----------
+function leaveRoom() {
+  const st = game.state;
+  for (const e of game.enemies) {
+    if (e.state === "kneel" && e.cultist && st.cult[e.cultist] === "kneel") st.cult[e.cultist] = "spared";
+  }
+  if (st.cult.raider === "spared" && st.progress >= 1) st.cult.raider = "captured";
+}
+function enterRoom(id, edge, pos) {
+  game.deathT = null;
+  const st = game.state;
+  const prevId = game.room && game.room.id;
+  game.room = buildRoom(id, st);
+  { const v = VERB_ROOM[id] || VERB_AREA[game.room.def.area] || [0.06, 0.8]; setReverb(v[0], v[1]); }
+  game.enemies = []; game.npcs = []; game.objs = []; game.shots = []; game.fx = []; game.feathers = null;
+  const p = game.player;
+  const a = pos || arrivalPoint(edge);
+  p.x = a.x; p.y = a.y;
+  p.carrying = null; p.knock = null;
+  if (p.state !== "dead") { p.state = "idle"; p.t = 0; }
+  if (edge) p.face = { ne: { x: 0, y: 1 }, sw: { x: 0, y: -1 }, nw: { x: 1, y: 0 }, se: { x: -1, y: 0 } }[edge];
+  C.populate(game, id);
+  game.room.hadEnemies = game.enemies.some((e) => !e.boss && !e.cultist);
+  game.updateBgm();
+  M.resetRoom();
+  if (prevId !== id) roomCard(id, prevId);
+}
+game.goRoom = async (id, edge, pos, info) => {
+  game.scripting++;
+  try {
+    if (game.room || game.cg) await game.fade(1, 0.2);
+    if (game.room) leaveRoom();
+    game.cg = null;
+    enterRoom(id, edge, pos);
+    await game.fade(0, 0.25);
+    await C.onEnter(game, id, info);
+  } catch (e) { console.error(e); }
+  finally { game.scripting = Math.max(0, game.scripting - 1); }
+};
+
+async function death() {
+  await game.wait(1.4);
+  await game.fade(1, 0.9);
+  await game.say(["…쓰러졌다.", "…아직, 끝나지 않았다."]);
+  const save = readSave();
+  if (save) {
+    game.state = save.state;
+    game.player = A.makePlayer(save.pos.x, save.pos.y);
+    game.room = null;
+    enterRoom(save.room, null, save.pos);
+  } else {
+    game.state.hp = game.state.maxHp;
+    game.player = A.makePlayer(5, 6);
+    game.room = null;
+    enterRoom("v0", null, { x: 5.0, y: 6.7 });
+  }
+  await game.fade(0, 0.6);
+}
+
+// ---------- world update ----------
+function nearestInteract() {
+  const p = game.player;
+  let best = null, bd = 1e9;
+  const consider = (t, x, y, r) => {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < r && d < bd) { bd = d; best = t; }
+  };
+  for (const n of game.npcs) if (!n.hidden && n.act) consider(n, n.x, n.y, 1.25);
+  for (const o of game.objs) if (!o.hidden && o.act) consider(o, o.x, o.y, o.r);
+  for (const pr of game.room.props) {
+    if (pr.kind === "herb" && !pr.taken) consider({ act: (gm) => pickHerb(gm, pr), x: pr.x + 0.5, y: pr.y + 0.5, herb: true }, pr.x + 0.5, pr.y + 0.5, 1.0);
+  }
+  return best;
+}
+async function pickHerb(gm, pr) {
+  const st = gm.state;
+  (st.herbs[gm.room.id] ||= {})[pr.herbKey] = true;
+  pr.taken = true;
+  sfx("pickup", 0.6);
+  const dry = pr.wither >= 1;
+  gm.heal(dry ? 1 : 2);
+  await gm.say(dry ? "다 시든 약초를 뜯었다. …바스러진다." : "약초를 뜯어 씹었다. 쓴맛이 퍼진다.");
+}
+function dropShield() {
+  const p = game.player, o = p.carrying;
+  o.x = p.x + p.face.x * 0.4; o.y = p.y + p.face.y * 0.4;
+  o.hidden = false;
+  p.carrying = null;
+  sfx("clang", 0.3, 0.7);
+}
+function separate() {
+  const p = game.player;
+  const solid = [...game.enemies.filter((e) => !e.dead && !e.intangible && e.state !== "dying"), ...game.npcs.filter((n) => !n.hidden)];
+  for (const e of solid) {
+    const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy), m = (e.r || 0.22) + p.r;
+    if (d < m && d > 1e-4 && (p.state !== "roll" || e.kind === "npc")) A.tryMove(game.room, p, (dx / d) * (m - d), (dy / d) * (m - d));
+  }
+  const es = game.enemies.filter((e) => !e.dead && !e.intangible && isActive(e));
+  for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) {
+    const a = es[i], b = es[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
+    if (d < m && d > 1e-4) {
+      const k = (m - d) / 2;
+      A.tryMove(game.room, a, (-dx / d) * k, (-dy / d) * k);
+      A.tryMove(game.room, b, (dx / d) * k, (dy / d) * k);
+    }
+  }
+}
+function updateNpcs(dt) {
+  const p = game.player;
+  for (const n of game.npcs) {
+    if (n.hidden) continue;
+    n.moving = false;
+    if (n.hideTo) {
+      if (!n.running && Math.hypot(p.x - n.x, p.y - n.y) < 3.3) n.running = true;
+      if (n.running) {
+        const d = norm(n.hideTo.x - n.x, n.hideTo.y - n.y);
+        A.tryMove(game.room, n, d.x * 3.4 * dt, d.y * 3.4 * dt);
+        n.moving = true;
+        n.flip = toScreen(n.hideTo.x, n.hideTo.y).x > toScreen(n.x, n.y).x;
+        if (Math.hypot(n.hideTo.x - n.x, n.hideTo.y - n.y) < 0.3) n.hidden = true;
+      }
+      continue;
+    }
+    if (n.wander && !n.cower && !game.room.locked) {
+      n.wt -= dt;
+      if (n.wt <= 0) {
+        n.wt = 1.5 + Math.random() * 2.5;
+        n.target = { x: n.home.x + (Math.random() * 2 - 1) * n.wander, y: n.home.y + (Math.random() * 2 - 1) * n.wander };
+      }
+      if (n.target) {
+        const dx = n.target.x - n.x, dy = n.target.y - n.y, d = Math.hypot(dx, dy);
+        if (d > 0.08) {
+          A.tryMove(game.room, n, (dx / d) * 0.9 * dt, (dy / d) * 0.9 * dt);
+          n.moving = true;
+          n.flip = toScreen(n.target.x, n.target.y).x > toScreen(n.x, n.y).x;
+        } else n.target = null;
+      }
+    }
+    if (n.cower && !game.room.locked) n.cower = false;
+  }
+}
+function updateHerbs(dt) {
+  const p = game.player;
+  for (const pr of game.room.props) {
+    if (pr.kind !== "herb" || pr.taken) continue;
+    const d = Math.hypot(p.x - (pr.x + 0.5), p.y - (pr.y + 0.5));
+    if (d < 2.4) pr.wither = Math.min(1, pr.wither + dt * (2.4 - d) * 0.7);
+  }
+}
+
+function updateWorld(dt) {
+  const st = game.state, p = game.player, room = game.room;
+  if (p.state === "dead") return;
+  // the gate-of-light button: Enter, or the interact key / pad X-Y when nothing else is in reach
+  if (warpLabel && performance.now() - warpShownAt > 600 && ((wasPressed("confirm") && !wasPressed("attack") && !wasPressed("attackMouse") && !wasPressed("interact")) || (wasPressed("interact") && !p.carrying && !nearestInteract()))) {
+    game.script(() => C.warp(game));
+    return;
+  }
+  if (wasPressed("interact")) {
+    if (p.carrying) dropShield();
+    else {
+      const t = nearestInteract();
+      if (t) { game.script(async () => { game.speaker = t.kind === "npc" ? t.sprite : null; try { await t.act(game, t); } finally { game.speaker = null; } }); return; }
+    }
+  }
+  A.updatePlayer(game, dt);
+  for (const e of game.enemies) if (!e.dead) A.updateEnemy(game, e, dt);
+  separate();
+  A.updateShots(game, dt);
+  C.update(game, dt);
+  updateNpcs(dt);
+  updateHerbs(dt);
+  game.enemies = game.enemies.filter((e) => !e.dead);
+  if (room.lockFight) room.locked = game.enemies.some((e) => isActive(e) && (room.lockAll || e.boss || e.cultist));
+  if (room.hadEnemies && !st.cleared[room.id] && !game.enemies.some((e) => !e.boss && !e.cultist && isActive(e))) st.cleared[room.id] = true;
+
+  const ex = exitAt(room, p.x, p.y);
+  if (ex && game.scripting === 0) {
+    const info = room.def.exits[ex];
+    const block = room.locked ? room.lockMsg || "길이 막혀 있다." : C.exitBlock(game, room.id, ex);
+    if (block) {
+      const d = norm(5 - p.x, 5 - p.y);
+      A.tryMove(room, p, d.x * 0.35, d.y * 0.35);
+      if (game.msgCool <= 0) { game.msgCool = 0.6; game.script(() => game.say(block)); }
+    } else {
+      game.goRoom(info.to, info.lost ? (info.lostEdge || "ne") : EDGE[ex].opp, info.pos || null, info.lost ? { lost: true } : null);
+    }
+  }
+}
+
+// ---------- rendering ----------
+function drawNpc(gg, n) {
+  const p = game.player;
+  const ps = toScreen(p.x, p.y), ns = toScreen(n.x, n.y);
+  let flip = n.flip;
+  const near = Math.hypot(p.x - n.x, p.y - n.y) < 3.2;
+  const turn = (near && !n.cower && !n.noTurn && !n.running) || game.flinchT > 0;
+  if (turn) flip = ps.x > ns.x;
+  // WP-13 lane 2: breathing idle and walk frames; a villager who turns to the hero uses the view toward him (AN-13)
+  let dir = "down";
+  if (turn) dir = Math.abs(p.x - n.x) > Math.abs(p.y - n.y) * 1.1 ? "side" : p.y < n.y ? "up" : "down";
+  const ns_ = stride(n); // (D-201 ①④: real distance; walking faces where the feet go)
+  if (!turn && ns_.walking) dir = A.facing({ x: ns_.vx, y: ns_.vy }).dir;
+  else if (!turn && n.watch) dir = "side"; // (villagers watching the gallows, WP-14 D-09)
+  const fr = frameOf(n.sprite, dir, ns_.walking ? "walk" : "idle", ns_.walking ? ns_.dist : game.time, n.sprite + ns_.key);
+  const im = IMG.spr[fr || n.sprite];
+  // (new side frames face right: mirror toward a hero on the left / a walk to the left; down/up frames are lit from
+  // the upper left, so they are never mirrored)
+  if (fr) flip = dir === "side" ? (turn ? ps.x < ns.x : ns_.walking ? ns_.vx < 0 : !n.flip) : false;
+  let dx = 0, dy = 0;
+  if (n.cower) dx = Math.floor(game.time * 14 + n.x * 7) % 2;
+  if (game.flinchT > 0) dy = -1;
+  if (n.moving && !fr) dy -= Math.round(Math.abs(Math.sin(game.time * 12)));
+  A.drawSprite(gg, im, n.x, n.y, { flip, dx, dy });
+}
+function drawObj(gg, o) {
+  const im = o.spr ? IMG.spr[o.spr] : IMG.prop[o.sprite];
+  if (o.sprite === "sword") {
+    // a slow red pulse so the blade reads from across the ruins
+    const s = toScreen(o.x, o.y), k = 0.5 + 0.5 * Math.sin(game.time * 2.2);
+    const gr = gg.createRadialGradient(s.x, s.y - 8, 0, s.x, s.y - 8, 14);
+    gr.addColorStop(0, `rgba(170,30,20,${0.22 + 0.18 * k})`);
+    gr.addColorStop(1, "rgba(170,30,20,0)");
+    gg.fillStyle = gr;
+    gg.fillRect(s.x - 14, s.y - 22, 28, 28);
+  }
+  if (o.sprite === "sword" && im) {
+    // stuck point-down in the ash
+    const s = toScreen(o.x, o.y);
+    gg.save(); gg.translate(Math.round(s.x), Math.round(s.y) + 1); gg.rotate(Math.PI * 0.75);
+    gg.drawImage(im, -im.width + 3, -3); gg.restore();
+    gg.fillStyle = "#3a322c"; gg.fillRect(Math.round(s.x) - 4, Math.round(s.y), 9, 2);
+    gg.fillStyle = "#5c5048"; gg.fillRect(Math.round(s.x) - 3, Math.round(s.y), 7, 1);
+    return;
+  }
+  if (o.bob && im) {
+    // struggling in the current: bobs and drifts a little
+    const b = Math.sin(game.time * 6), d = Math.sin(game.time * 1.7) * 2;
+    A.drawSprite(gg, im, o.x, o.y, { dy: 4 + Math.round(b * 1.5), dx: Math.round(d) });
+    return;
+  }
+  if (im) A.drawSprite(gg, im, o.x, o.y, { dy: 1 });
+}
+
+function drawDark(t) { M.drawDarkness(bg, game, t); }
+
+function drawScene(t) {
+  const room = game.room, p = game.player;
+  drawFloor(bg, room, t);
+  C.drawFloorExtras(bg, game, t);
+  CM.drawFloor(bg, game); // the summoning circle, under the actors
+  for (const e of game.enemies) if (!e.dead && !e.noShadow && (e.alpha ?? 1) > 0.3) A.drawShadow(bg, e.x, e.y, e.state === "down" ? 0.5 : e.r);
+  for (const n of game.npcs) if (!n.hidden) A.drawShadow(bg, n.x, n.y, 0.2);
+  A.drawShadow(bg, p.x, p.y, 0.22);
+  const list = roomDrawables(room, game);
+  list.push(...C.extraDrawables(game, t));
+  for (const o of game.objs) if (!o.hidden && (o.sprite || o.spr)) list.push({ depth: o.y - 0.3, draw: (gg) => drawObj(gg, o) });
+  for (const n of game.npcs) if (!n.hidden) list.push({ depth: n.y, draw: (gg) => drawNpc(gg, n) });
+  for (const e of game.enemies) if (!e.dead) list.push({ depth: e.y + (e.state === "down" ? -0.3 : 0), draw: (gg) => A.drawEnemy(gg, e, game) });
+  list.push({ depth: p.y, draw: (gg) => A.drawPlayer(gg, game) });
+  for (const s of game.shots) list.push({ depth: s.y, draw: (gg) => A.drawShot(gg, s) });
+  list.sort((a, b) => a.depth - b.depth);
+  for (const d of list) d.draw(bg);
+  CM.drawTop(bg, game); // summon title, missiles, bursts
+  A.drawFx(bg, game);
+  // atmosphere: grade the room, drift ash/rain/leaves, darkness and light pools, then glowing motes and a vignette
+  M.grade(bg, game);
+  M.drawBelow(bg, game);
+  if (room.def.dark) drawDark(t);
+  M.drawAbove(bg, game);
+  M.vignette(bg, game);
+  drawPanels(bg);
+  C.drawOverlay(bg, game, t);
+  if (!game.dialog && !game.menu && game.scripting === 0) {
+    const it = nearestInteract();
+    if (it) {
+      const q = toScreen(it.x, it.y);
+      const h = it.kind === "npc" ? 36 : 20;
+      const y = Math.round(q.y - h - 4 + Math.sin(t * 6) * 1.5), x = Math.round(q.x);
+      bg.fillStyle = "#120e0c";
+      bg.fillRect(x - 3, y - 1, 7, 1); bg.fillRect(x - 2, y, 5, 1); bg.fillRect(x - 1, y + 1, 3, 1); bg.fillRect(x, y + 2, 1, 1);
+      bg.fillStyle = "#e9dcc0";
+      bg.fillRect(x - 2, y - 1, 5, 1); bg.fillRect(x - 1, y, 3, 1); bg.fillRect(x, y + 1, 1, 1);
+      if (input.last !== "touch") pixelText(bg, x + 5, y - 3, input.last === "pad" ? "X" : "E", "#e9dcc0"); // UI-CH D-160: which key: interactables read at a glance
+    }
+  }
+}
+
+const HEART = [".11.11.", "1111111", "1111111", ".11111.", "..111..", "...1..."];
+function drawHeart(gg, x, y, fill) {
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
+    if (HEART[r][c] !== "1") continue;
+    gg.fillStyle = "#120e0c";
+    gg.fillRect(x + c + 1, y + r + 1, 1, 1);
+  }
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
+    if (HEART[r][c] !== "1") continue;
+    const on = fill >= 2 || (fill === 1 && c <= 3);
+    gg.fillStyle = on ? (r === 1 && c <= 2 ? "#d6463a" : "#a81e1c") : "#3a2c28";
+    gg.fillRect(x + c, y + r, 1, 1);
+  }
+}
+// the two side panels around the 240x240 room: carved dark stone with a thin gold line
+function drawPanels(gg) {
+  for (const x0 of [0, 280]) {
+    gg.fillStyle = "#0d0a09"; gg.fillRect(x0, 0, 40, H);
+    gg.fillStyle = "#1a1412";
+    for (let y = 0; y < H; y += 12) gg.fillRect(x0 + 2, y + 2, 36, 9);
+    gg.fillStyle = "#0d0a09";
+    for (let y = 0; y < H; y += 24) gg.fillRect(x0 + 20, y + 2, 1, 9), gg.fillRect(x0 + 10, y + 14, 1, 9), gg.fillRect(x0 + 30, y + 14, 1, 9);
+  }
+  gg.fillStyle = "#5a4636"; gg.fillRect(39, 0, 1, H); gg.fillRect(280, 0, 1, H);
+  gg.fillStyle = "#000"; gg.fillRect(38, 0, 1, H); gg.fillRect(281, 0, 1, H);
+}
+function drawUI(gg) {
+  const st = game.state;
+  // left: life
+  pixelText(gg, 6, 6, "HP", "#c4a052");
+  const hearts = Math.ceil(st.maxHp / 2);
+  for (let i = 0; i < hearts; i++) drawHeart(gg, 5 + (i % 3) * 10, 16 + Math.floor(i / 3) * 9, Math.max(0, Math.min(2, st.hp - i * 2)));
+  // right: level and a vertical exp gauge
+  pixelText(gg, 286, 6, "LV", "#c4a052");
+  pixelText(gg, 286, 15, String(st.lv), "#e2d6ba");
+  const need = needExp(st.lv), gh = 70, gx = 309, gy = 26;
+  gg.fillStyle = "#3a2c28"; gg.fillRect(gx - 1, gy - 1, 6, gh + 2);
+  gg.fillStyle = "#120e0c"; gg.fillRect(gx, gy, 4, gh);
+  const fh = Math.round((gh * st.exp) / need);
+  gg.fillStyle = "#c4a052"; gg.fillRect(gx, gy + gh - fh, 4, fh);
+  gg.fillStyle = "#e6c878"; gg.fillRect(gx, gy + gh - fh, 1, fh);
+  pixelText(gg, 286, 30, "EXP", "#8c806a");
+  CM.drawHud(gg, game); // four missile pips under EXP
+  const boss = game.enemies.find((e) => e.boss && isActive(e) && !e.frozen);
+  if (boss) {
+    const x = 80, w = 160, y = 232;
+    gg.fillStyle = "#120e0c"; gg.fillRect(x - 1, y - 1, w + 2, 6);
+    gg.fillStyle = "#3a2c28"; gg.fillRect(x, y, w, 4);
+    gg.fillStyle = "#a81e1c"; gg.fillRect(x, y, Math.round((w * Math.max(0, boss.hp)) / boss.maxHp), 4);
+    if (boss.shieldHp > 0) {
+      gg.fillStyle = "#120e0c"; gg.fillRect(x - 1, y - 5, w + 2, 4);
+      gg.fillStyle = "#8a8f98"; gg.fillRect(x, y - 4, Math.round((w * boss.shieldHp) / 10), 2);
+    }
+  }
+  if (st.hp <= Math.max(2, Math.floor(st.maxHp * 0.25)) && st.hp > 0) {
+    const a = 0.3 + 0.14 * Math.sin(game.time * 5);
+    for (let k = 0; k < 4; k++) {
+      gg.fillStyle = `rgba(150,22,16,${a * (1 - k / 4)})`;
+      const i = 40 + k * 3, top = k * 3;
+      gg.fillRect(i, top, 240 - k * 6, 3);
+      gg.fillRect(i, H - top - 3, 240 - k * 6, 3);
+      gg.fillRect(i, top, 3, H - top * 2);
+      gg.fillRect(280 - k * 3 - 3, top, 3, H - top * 2);
+    }
+  }
+}
+
+// cinema bars: slide in while a boss waits to be introduced, while a beaten cultist awaits the verdict, and in the truth scene
+let lbox = 0;
+function cineWanted() {
+  if (game.mode !== "play" || !game.room || game.cg) return false;
+  if (game.bossCardUntil > game.time || game.feathers) return true;
+  if (game.enemies.some((e) => e.boss && e.frozen && !e.dead && !e.introduced)) return true;
+  return game.scripting > 0 && game.enemies.some((e) => e.state === "kneel" && e.cultist && game.state.cult[e.cultist] === "kneel");
+}
+function drawLetterbox(gg) {
+  const want = cineWanted() ? 1 : 0;
+  lbox += Math.sign(want - lbox) * Math.min(Math.abs(want - lbox), 0.06);
+  const h = Math.round(12 * lbox * lbox * (3 - 2 * lbox));
+  if (h <= 0) return;
+  gg.fillStyle = "#000";
+  gg.fillRect(0, 0, W, h); gg.fillRect(0, H - h, W, h);
+  gg.fillStyle = "#3a2a22"; gg.fillRect(40, h, 240, 1); gg.fillRect(40, H - h - 1, 240, 1);
+}
+
+function render() {
+  const t = game.time;
+  bg.fillStyle = "#0b0908";
+  bg.fillRect(0, 0, W, H);
+  if (game.cg && IMG.cg[game.cg]) { bg.drawImage(IMG.cg[game.cg], 0, 0, W, H); M.drawOnCg(bg, game); }
+  else if (game.room && game.player) GW.withCam(bg, game, () => drawScene(t)); // gw event opens the view upward
+  else if (game.mode === "end") M.drawOnCg(bg, game, game.endLabel === "결말 C" ? "end_c" : "end_a");
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, W, H);
+  const lv = game.state ? game.state.lv : 1;
+  // the world withers as the hero grows; the plaza beyond the gate of light is untouched
+  const w = game.cg || !game.room || game.room.id === "gw" ? 0 : Math.min(1, (lv - 1) / 9);
+  let filt = w > 0 ? `saturate(${1 - 0.6 * w}) sepia(${0.3 * w}) brightness(${1 - 0.1 * w})` : "";
+  // the hero falls: colour drains out of the frozen world
+  const dk = game.deathT != null && game.room ? Math.min(1, (game.time - game.deathT) / 1.4) : 0;
+  if (dk > 0) filt += ` grayscale(${dk}) brightness(${1 - 0.25 * dk})`;
+  g.filter = filt || "none";
+  let sx = 0, sy = 0;
+  if (game.shakeT > 0) { sx = Math.round((Math.random() * 2 - 1) * game.shakeA); sy = Math.round((Math.random() * 2 - 1) * game.shakeA); }
+  g.drawImage(buf, sx, sy);
+  g.filter = "none";
+  if (!game.cg && game.room && game.mode === "play" && game.state && !GW.ownsHud()) drawUI(g); // D-144 3: no LV/EXP over the victory
+  if (dk > 0) { g.fillStyle = `rgba(140,16,12,${0.4 * Math.max(0, 1 - dk * 2.5)})`; g.fillRect(0, 0, W, H); }
+  drawLetterbox(g);
+  GW.drawTop(g, game); // gw event: transformation, fight HUD, subtitles
+  CM.drawScreen(g, game); // the first-summon line
+  if (game.wfDur && !game.cg) {
+    const k = 1 - (game.time - game.wfT) / game.wfDur;
+    if (k > 0) { g.fillStyle = `rgba(255,250,235,${game.wfA * k})`; g.fillRect(0, 0, W, H); }
+  }
+  if (game.fadeV > 0) { g.fillStyle = `rgba(0,0,0,${game.fadeV})`; g.fillRect(0, 0, W, H); }
+}
+
+// ---------- screens ----------
+async function pauseMenu() {
+  game.paused = true;
+  showCenter(`<div class="p-title">잠시 멈춤</div><div class="p-help" style="color:#e9c88a">${C.objective(game.state)}</div><div class="p-help" id="p-ctrl">${C.controlsHint()}</div>`); // UI-CH D-160: one line for the device in use
+  let i;
+  // the music toggle keeps the menu open so the change can be heard at once
+  while ((i = await runMenu($("center-opts"), ["계속하기", musicLabel(), "타이틀로"], i ?? 0)) === 1) toggleMusic();
+  hideCenter();
+  game.paused = false;
+  if (i === 2) titleScreen();
+}
+
+async function newGame() {
+  const meta = loadMeta();
+  game.state = freshState(null, meta.loops || 0);
+  game.player = A.makePlayer(5.0, 6.7);
+  game.room = null;
+  game.mode = "play";
+  game.scripting++;
+  try { await C.intro(game); } finally { game.scripting = Math.max(0, game.scripting - 1); }
+  await game.goRoom("v0", null, { x: 5.0, y: 6.7 });
+}
+async function continueGame() {
+  const s = readSave();
+  game.state = s.state;
+  game.player = A.makePlayer(s.pos.x, s.pos.y);
+  game.room = null;
+  game.mode = "play";
+  await game.goRoom(s.room, null, s.pos);
+}
+
+async function titleScreen() {
+  game.mode = "title";
+  game.room = null; game.state = null; game.dialog = null; game.menu = null; game.scripting = 0; game.paused = false;
+  dlg.classList.add("hidden");
+  hideCenter();
+  game.cg = "title";
+  game.fadeV = 1;
+  game.fade(0, 1.0);
+  playBgm("title");
+  const meta = loadMeta();
+  const seen = Object.keys(meta.endings || {}).sort();
+  $("title-seen").textContent = seen.length ? "본 결말: " + seen.join(" · ") : "";
+  $("title").classList.remove("hidden");
+  const hasSave = !!readSave();
+  const opts = hasSave ? ["이어하기", "새로 시작"] : ["새로 시작"];
+  const i = await runMenu($("title-opts"), opts);
+  $("title").classList.add("hidden");
+  if (hasSave && i === 0) await continueGame();
+  else await newGame();
+}
+
+// ---------- main loop ----------
+let last = performance.now();
+let lastTick = 0;
+function tick(now) {
+  lastTick = performance.now();
+  try { step(now); } catch (e) { console.error("frame error:", e && e.stack || e); window.__lastError = String(e && e.stack || e); }
+}
+function frame(now) { tick(now); requestAnimationFrame(frame); }
+// fallback when the browser throttles animation frames (e.g. an embedded or background view)
+if (/[?&]bgtick/.test(location.search)) setInterval(() => { if (performance.now() - lastTick > 100) tick(performance.now()); }, 16); // D-213: dev-test only (?bgtick); off by default, the final review runs without it
+function step(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  game.time += dt;
+  updateInput();
+  if (wasPressed("music")) toggleMusic();
+  if (game.fadeV !== game.fadeTarget) {
+    const s = game.fadeSpeed * dt;
+    game.fadeV = game.fadeV < game.fadeTarget ? Math.min(game.fadeTarget, game.fadeV + s) : Math.max(game.fadeTarget, game.fadeV - s);
+  }
+  if (game.fadeV === game.fadeTarget && game.fadeRes) { const r = game.fadeRes; game.fadeRes = null; r(); }
+  game.shakeT = Math.max(0, game.shakeT - dt);
+  game.flinchT = Math.max(0, game.flinchT - dt);
+  game.msgCool -= dt;
+  if (game.splash && input.pressed.size) game.splash(); // D-222: a pad button skips the logo
+  if (game.credits) game.credits.step(dt);
+  else if (game.menu) game.menu.step();
+  else if (game.dialog) stepDialog(dt);
+  else if (game.mode === "play" && game.room && !game.paused && game.scripting === 0) {
+    if (wasPressed("menu")) pauseMenu();
+    else {
+      // hitstop: the world nearly freezes for a beat so a blow lands
+      // after a boss falls the world eases back from slow motion
+      const slow = game.slowT > 0 ? 0.3 + 0.7 * (1 - game.slowT / SLOW) : 1;
+      const k = game.hitstopT > 0 ? 0.08 : slow;
+      if (!(game.hitstopT > 0)) game.slowT = Math.max(0, (game.slowT || 0) - dt);
+      game.hitstopT = Math.max(0, (game.hitstopT || 0) - dt);
+      updateWorld(dt * k);
+      CM.tick(game, dt * k, GW.busy());
+    }
+  }
+  if (game.mode === "play" && game.room) A.updateFx(game, dt);
+  GW.tick(game, dt); // gw hidden event (runs while its scene holds the script lock)
+  CM.guard(game); // a dialogue, menu or script inside the 0.30 s cast cancels it
+  render();
+  updateWarpButton();
+  endFrameInput();
+}
+
+// ---------- touch ----------
+function initTouch() {
+  const touch = $("touch"), stick = $("stick"), knob = $("knob");
+  // UI-CH D-160: engine.js setLast() shows/hides the strip by the last-used device (a touch brings it back)
+  let sid = null, sc = null;
+  const moveStick = (e) => {
+    let dx = (e.clientX - sc.x) / sc.R, dy = (e.clientY - sc.y) / sc.R;
+    const l = Math.hypot(dx, dy);
+    if (l > 1) { dx /= l; dy /= l; }
+    input.touch.stick = l < 0.2 ? { x: 0, y: 0 } : { x: dx, y: dy };
+    knob.style.transform = `translate(${dx * sc.R * 0.55}px,${dy * sc.R * 0.55}px)`;
+  };
+  stick.addEventListener("pointerdown", (e) => {
+    sid = e.pointerId;
+    const r = stick.getBoundingClientRect();
+    sc = { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 };
+    stick.setPointerCapture(sid);
+    moveStick(e);
+  });
+  stick.addEventListener("pointermove", (e) => { if (e.pointerId === sid) moveStick(e); });
+  const end = (e) => { if (e.pointerId === sid) { sid = null; input.touch.stick = { x: 0, y: 0 }; knob.style.transform = ""; } };
+  stick.addEventListener("pointerup", end);
+  stick.addEventListener("pointercancel", end);
+  for (const b of touch.querySelectorAll("button[data-a]")) {
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const a = b.dataset.a;
+      input.touch.buttons.add(a);
+      if (a === "attack" || a === "interact") input.touch.buttons.add("confirm");
+    });
+  }
+  $("dlg").addEventListener("pointerdown", () => input.pressed.add("confirm"));
+}
+
+// ---------- boot ----------
+async function boot() {
+  initInput(canvas, toCanvas);
+  initTouch();
+  const unlock = () => { initAudio().then(() => preloadStoryVoice()); removeEventListener("keydown", unlock); removeEventListener("pointerdown", unlock); };
+  addEventListener("keydown", unlock);
+  addEventListener("pointerdown", unlock);
+  requestAnimationFrame(frame);
+  const sp = logoReady.then(splash); // D-222: the logo plays while the assets load
+  try {
+    await loadAssets((k) => { $("loading").textContent = `불러오는 중… ${Math.round(k * 100)}%`; });
+  } catch (e) {
+    $("loading").textContent = "에셋을 불러오지 못했다: " + e.message;
+    return;
+  }
+  $("loading").classList.add("hidden");
+  await sp;
+  titleScreen();
+}
+boot();
+
+// ---------- background music on/off (M key, or the pause menu) ----------
+function musicLabel() { return `배경음악: ${audio.bgmOn ? "켜짐" : "꺼짐"}`; }
+function toggleMusic() {
+  setBgmOn(!audio.bgmOn);
+  game.toast(musicLabel() + "  (M)", 1.6);
+}
+
+// ---------- the gate-of-light button (after the white wolf: to the plaza in front of Gwanghwamun and back) ----------
+const warpBtn = $("warp");
+let warpLabel = null, warpKey = "", warpShownAt = 0;
+function updateWarpButton() {
+  const free = game.mode === "play" && game.room && game.state && !game.paused && !game.dialog && !game.menu && game.scripting === 0 && !game.cg && !(game.slowT > 0);
+  const before = warpLabel;
+  warpLabel = free ? C.warpLabel(game) : null;
+  // keys only count once the button has been up a moment, so mashing through dialogue never warps by accident
+  if (warpLabel && !before) warpShownAt = performance.now();
+  const hint = input.last === "touch" ? "" : input.last === "pad" ? "X" : "Enter"; // UI-CH D-160 (Ⓧ -> X)
+  const key = warpLabel ? warpLabel + hint : "";
+  if (key === warpKey) return;
+  warpKey = key;
+  warpBtn.classList.toggle("hidden", !warpLabel);
+  // the label stands alone (the wolf-den button reads exactly "???"); the key goes in the tooltip
+  if (warpLabel) { warpBtn.textContent = warpLabel; warpBtn.title = hint; }
+}
+warpBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); e.stopPropagation();
+  if (warpLabel) { warpLabel = null; game.script(() => C.warp(game)); }
+});

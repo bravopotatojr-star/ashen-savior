@@ -1,0 +1,152 @@
+html, body {
+  margin: 0; height: 100%; background: #000; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+body { display: flex; align-items: center; justify-content: center; }
+#wrap {
+  position: relative; --s: 3;
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", "바탕", "AppleMyungjo", serif;
+  color: #e2d6ba;
+}
+#screen {
+  display: block; width: 100%; height: 100%;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+}
+.hidden { display: none !important; }
+
+#dlg {
+  position: absolute; left: 3%; right: 3%; bottom: 3%;
+  background: rgba(16, 12, 10, 0.94);
+  border: calc(var(--s) * 1px) solid #c4a052;
+  box-shadow: 0 0 0 calc(var(--s) * 1px) #0c0908;
+  padding: calc(var(--s) * 4px) calc(var(--s) * 7px) calc(var(--s) * 5px);
+  min-height: calc(var(--s) * 26px);
+  font-size: calc(var(--s) * 7.5px); line-height: 1.55;
+}
+#dlg-name { color: #c4a052; font-weight: bold; font-size: 0.9em; margin-bottom: calc(var(--s) * 1px); letter-spacing: 0.05em; }
+#dlg-text { white-space: pre-wrap; min-height: 1.5em; }
+#dlg-next {
+  position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px);
+  color: #c4a052; font-size: 0.7em; animation: blink 1s steps(2) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+.opts { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * 1px); margin-top: calc(var(--s) * 2px); }
+.opts button {
+  font: inherit; font-size: 1em; background: none; border: none; color: #8c806a;
+  padding: calc(var(--s) * 0.5px) calc(var(--s) * 3px); cursor: pointer; text-align: left;
+}
+.opts button::before { content: "▶ "; color: transparent; }
+.opts button.sel { color: #f4e8c8; }
+.opts button.sel::before { color: #c4a052; }
+.opts button small { font-size: 0.8em; color: inherit; opacity: 0.85; }
+
+#title {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  padding-top: 7%; box-sizing: border-box; font-size: calc(var(--s) * 8px);
+}
+#title h1 {
+  margin: 0; font-size: calc(var(--s) * 22px); letter-spacing: 0.18em; color: #ece0c4; font-weight: 700;
+  text-shadow: 0 calc(var(--s) * 1px) 0 #000, 0 0 calc(var(--s) * 8px) rgba(0, 0, 0, 0.95);
+}
+#title .sub { margin: calc(var(--s) * 1px) 0 0; font-size: 0.6em; letter-spacing: 0.6em; color: #c4a052; text-shadow: 0 0 4px #000; }
+#title .opts {
+  margin-top: auto; margin-bottom: 9%; align-items: center;
+  background: rgba(10, 8, 7, 0.7); padding: calc(var(--s) * 3px) calc(var(--s) * 10px);
+  border-top: 1px solid #c4a05288; border-bottom: 1px solid #c4a05288;
+}
+#title .seen { position: absolute; bottom: 1%; right: 2%; margin: 0; font-size: 0.55em; color: #8c806a; }
+
+#center {
+  position: absolute; inset: 0; background: rgba(8, 6, 5, 0.9);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  font-size: calc(var(--s) * 8px);
+}
+#center .opts { align-items: center; margin-top: calc(var(--s) * 8px); }
+.p-title { font-size: 1.4em; color: #ece0c4; letter-spacing: 0.15em; margin-bottom: calc(var(--s) * 4px); }
+.p-help { font-size: 0.75em; color: #a89a80; line-height: 1.7; }
+.end-l { font-size: 0.9em; color: #c4a052; letter-spacing: 0.4em; }
+.end-n { font-size: 2.2em; color: #ece0c4; letter-spacing: 0.3em; margin-top: calc(var(--s) * 3px); }
+
+#toast {
+  position: absolute; top: calc(var(--s) * 21px); left: 50%; transform: translateX(-50%);
+  font-size: calc(var(--s) * 6.5px); color: #e2d6ba; white-space: nowrap; pointer-events: none;
+  text-shadow: 0 0 calc(var(--s) * 2px) #000, 0 1px 0 #000; opacity: 0; transition: opacity 0.6s;
+  background: rgba(10, 8, 7, 0.55); padding: 0 calc(var(--s) * 4px);
+}
+#toast.show { opacity: 1; }
+
+#loading {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--s) * 8px); color: #a89a80;
+}
+
+#touch { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+#stick {
+  position: absolute; left: 4vmin; bottom: 4vmin; width: 30vmin; height: 30vmin; border-radius: 50%;
+  background: rgba(30, 24, 20, 0.35); border: 2px solid rgba(196, 160, 82, 0.35); pointer-events: auto; touch-action: none;
+}
+#knob {
+  position: absolute; left: 50%; top: 50%; width: 12vmin; height: 12vmin; margin: -6vmin 0 0 -6vmin; border-radius: 50%;
+  background: rgba(196, 160, 82, 0.45);
+}
+#tbtns {
+  position: absolute; right: 3vmin; bottom: 4vmin; display: grid; grid-template-columns: repeat(2, 16vmin);
+  gap: 2.5vmin; pointer-events: auto;
+}
+#tbtns button {
+  width: 16vmin; height: 16vmin; border-radius: 50%; border: 2px solid rgba(196, 160, 82, 0.5);
+  background: rgba(30, 24, 20, 0.45); color: #e2d6ba; font: inherit; font-size: 3.6vmin; touch-action: none;
+  font-family: "Noto Serif KR", "Batang", serif;
+}
+#tbtns button.big { background: rgba(120, 30, 24, 0.5); }
+#tbtns button.small { font-size: 5vmin; }
+#tbtns button.summon { position: absolute; right: 2.5vmin; top: -13vmin; width: 11vmin; height: 11vmin; font-size: 4vmin; background: rgba(90, 40, 20, 0.5); }
+
+/* on-screen warp button (white wolf's den <-> the plaza before Gwanghwamun) */
+#warp {
+  position: absolute; right: 3%; top: calc(var(--s) * 22px); z-index: 5;
+  font: inherit; font-size: calc(var(--s) * 7px); color: #f4e8c8; cursor: pointer;
+  background: rgba(16, 12, 10, 0.9); border: calc(var(--s) * 1px) solid #c4a052;
+  box-shadow: 0 0 0 calc(var(--s) * 1px) #0c0908, 0 0 calc(var(--s) * 6px) rgba(200, 220, 255, 0.35);
+  padding: calc(var(--s) * 2px) calc(var(--s) * 6px); letter-spacing: 0.05em;
+  animation: warpGlow 2s ease-in-out infinite;
+}
+#warp:hover { background: rgba(40, 32, 24, 0.95); }
+#warp .key {
+  display: inline-block; margin-right: calc(var(--s) * 3px); padding: 0 calc(var(--s) * 2px);
+  border: 1px solid #c4a05299; color: #c4a052; font-size: 0.85em;
+}
+@keyframes warpGlow { 50% { box-shadow: 0 0 0 calc(var(--s) * 1px) #0c0908, 0 0 calc(var(--s) * 10px) rgba(200, 220, 255, 0.6); } }
+
+/* title cards: region names on arrival, boss names at the start of a fight */
+#card {
+  position: absolute; left: 0; right: 0; top: 21%; text-align: center; pointer-events: none; z-index: 4;
+  animation: cardIn var(--dur, 3s) ease-out forwards;
+}
+#card .c-name {
+  color: #ece0c4; font-size: calc(var(--s) * 13px); letter-spacing: 0.32em; padding-left: 0.32em;
+  text-shadow: 0 0 calc(var(--s) * 4px) #000, 0 calc(var(--s) * 1px) 0 #000;
+}
+#card .c-sub { color: #c4a052; font-size: calc(var(--s) * 5.5px); letter-spacing: 0.5em; padding-left: 0.5em; text-shadow: 0 0 calc(var(--s) * 3px) #000; }
+#card .c-line {
+  margin: calc(var(--s) * 3px) auto 0; height: calc(var(--s) * 1px); width: 40%;
+  background: linear-gradient(90deg, transparent, #c4a052, transparent);
+  animation: cardLine var(--dur, 3s) ease-out forwards;
+}
+/* WP-08 MS-08: the boss card sits inside the top letterbox band (24 of 255 lpx) so it never covers the boss's face */
+#card.boss { top: 0.2%; }
+#card.boss .c-name, #card.boss .c-sub { line-height: 1; }
+#card.boss .c-line { margin-top: calc(var(--s) * 2px); }
+#card.boss .c-name { font-size: calc(var(--s) * 12px); color: #f0e2c0; text-shadow: 0 0 calc(var(--s) * 6px) #000, 0 0 calc(var(--s) * 10px) rgba(150, 24, 16, 0.8); }
+#card.boss .c-line { background: linear-gradient(90deg, transparent, #a81e1c, transparent); }
+@keyframes cardIn {
+  0% { opacity: 0; transform: translateY(calc(var(--s) * 2px)); letter-spacing: 0.1em; }
+  18% { opacity: 1; transform: none; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cardLine { 0% { width: 0; } 30% { width: 40%; } 100% { width: 46%; } }
+/* WP-09 lane 2 (MS-08): the spare/kill choice sits inside the bottom letterbox band so no face is covered */
+#dlg.fate { bottom: 0; min-height: 0; padding: calc(var(--s) * 1.5px) calc(var(--s) * 6px); line-height: 1.2; font-size: calc(var(--s) * 6.5px); }
+#dlg.fate .opts { flex-direction: row; gap: calc(var(--s) * 10px); margin-top: calc(var(--s) * 1px); }

@@ -1,0 +1,507 @@
+{
+    "spr":  {
+                "bear_b_idle": {"w": 65, "h": 61, "k": 4}, "bear_down_e_breath": {"w": 48, "h": 25, "k": 4}, "bear_down_e_idle": {"w": 48, "h": 25, "k": 4}, "bear_e_charge": {"w": 65, "h": 61, "k": 4}, "bear_e_hurt": {"w": 65, "h": 61, "k": 4}, "bear_e_idle": {"w": 65, "h": 61, "k": 4}, "bear_e_rear0": {"w": 65, "h": 61, "k": 4}, "bear_e_rear1": {"w": 65, "h": 61, "k": 4}, "bear_e_rec": {"w": 65, "h": 61, "k": 4}, "bear_e_run0": {"w": 65, "h": 61, "k": 4}, "bear_e_run1": {"w": 65, "h": 61, "k": 4}, "bear_e_run2": {"w": 65, "h": 61, "k": 4}, "bear_e_run3": {"w": 65, "h": 61, "k": 4}, "bear_e_slam": {"w": 65, "h": 61, "k": 4}, "bear_e_strike": {"w": 65, "h": 61, "k": 4}, "bear_e_swipe": {"w": 65, "h": 61, "k": 4}, "bear_e_walk0": {"w": 65, "h": 61, "k": 4}, "bear_e_walk1": {"w": 65, "h": 61, "k": 4}, "bear_e_walk2": {"w": 65, "h": 61, "k": 4}, "bear_f_idle": {"w": 65, "h": 61, "k": 4}, "dog_b_idle": {"w": 29, "h": 21, "k": 4}, "dog_e_cower": {"w": 29, "h": 21, "k": 4}, "dog_e_die0": {"w": 29, "h": 21, "k": 4}, "dog_e_die1": {"w": 29, "h": 21, "k": 4}, "dog_e_hurt": {"w": 29, "h": 21, "k": 4}, "dog_e_idle": {"w": 29, "h": 21, "k": 4}, "dog_e_lunge": {"w": 29, "h": 21, "k": 4}, "dog_e_rec": {"w": 29, "h": 21, "k": 4}, "dog_e_walk0": {"w": 29, "h": 21, "k": 4}, "dog_e_walk1": {"w": 29, "h": 21, "k": 4}, "dog_e_walk2": {"w": 29, "h": 21, "k": 4}, "dog_e_wind": {"w": 29, "h": 21, "k": 4}, "dog_f_idle": {"w": 29, "h": 21, "k": 4}, "wolf_b_idle": {"w": 72, "h": 55, "k": 4}, "wolf_e_charge": {"w": 72, "h": 55, "k": 4}, "wolf_e_die0": {"w": 72, "h": 55, "k": 4}, "wolf_e_die1": {"w": 72, "h": 55, "k": 4}, "wolf_e_howl": {"w": 72, "h": 55, "k": 4}, "wolf_e_hurt": {"w": 72, "h": 55, "k": 4}, "wolf_e_idle": {"w": 72, "h": 55, "k": 4}, "wolf_e_rear0": {"w": 72, "h": 55, "k": 4}, "wolf_e_rear1": {"w": 72, "h": 55, "k": 4}, "wolf_e_rec": {"w": 72, "h": 55, "k": 4}, "wolf_e_rest": {"w": 72, "h": 55, "k": 4}, "wolf_e_run0": {"w": 72, "h": 55, "k": 4}, "wolf_e_run1": {"w": 72, "h": 55, "k": 4}, "wolf_e_run2": {"w": 72, "h": 55, "k": 4}, "wolf_e_run3": {"w": 72, "h": 55, "k": 4}, "wolf_e_slam": {"w": 72, "h": 55, "k": 4}, "wolf_e_strike": {"w": 72, "h": 55, "k": 4}, "wolf_e_swipe": {"w": 72, "h": 55, "k": 4}, "wolf_e_walk0": {"w": 72, "h": 55, "k": 4}, "wolf_e_walk1": {"w": 72, "h": 55, "k": 4}, "wolf_e_walk2": {"w": 72, "h": 55, "k": 4}, "wolf_f_idle": {"w": 72, "h": 55, "k": 4}, 
+                "hero_s_strike": {"w": 34.5, "h": 45, "k": 4}, "hero_s_run2": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_windA": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walk3": {"w": 34.5, "h": 45, "k": 4}, "hero_n_run5": {"w": 34.5, "h": 45, "k": 4}, "hero_n_roll0": {"w": 34.5, "h": 45, "k": 4}, "hero_n_hurt": {"w": 34.5, "h": 45, "k": 4}, "hero_e_run4": {"w": 34.5, "h": 45, "k": 4}, "hero_se_strike": {"w": 34.5, "h": 45, "k": 4}, "hero_s_run3": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_windB": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_walkL": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walk4": {"w": 34.5, "h": 45, "k": 4}, "hero_n_roll1": {"w": 34.5, "h": 45, "k": 4}, "hero_e_windA": {"w": 34.5, "h": 45, "k": 4}, "hero_e_run5": {"w": 34.5, "h": 45, "k": 4}, "hero_e_hurt": {"w": 34.5, "h": 45, "k": 4}, "hero_s_run4": {"w": 34.5, "h": 45, "k": 4}, "hero_s_raise": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_roll0": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walk5": {"w": 34.5, "h": 45, "k": 4}, "hero_n_roll2": {"w": 34.5, "h": 45, "k": 4}, "hero_e_windB": {"w": 34.5, "h": 45, "k": 4}, "hero_e_finish": {"w": 34.5, "h": 45, "k": 4}, "hero_se_raise": {"w": 34.5, "h": 45, "k": 4}, "hero_s_walk0": {"w": 34.5, "h": 45, "k": 4}, "hero_s_run5": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_roll1": {"w": 34.5, "h": 45, "k": 4}, "hero_n_roll3": {"w": 34.5, "h": 45, "k": 4}, "hero_n_finish": {"w": 41, "h": 45, "k": 4}, "hero_e_roll0": {"w": 34.5, "h": 45, "k": 4}, "hero_se_summon": {"w": 34.5, "h": 45, "k": 4}, "hero_se_hurt": {"w": 34.5, "h": 45, "k": 4}, "hero_se_fall0": {"w": 34.5, "h": 45, "k": 4}, "hero_s_walk1": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_roll2": {"w": 34.5, "h": 45, "k": 4}, "hero_e_walkR": {"w": 34.5, "h": 45, "k": 4}, "hero_e_roll1": {"w": 34.5, "h": 45, "k": 4}, "hero_se_fall1": {"w": 36, "h": 45, "k": 4}, "hero_s_walkL": {"w": 34.5, "h": 45, "k": 4}, "hero_s_walk2": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_roll3": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_finish": {"w": 38, "h": 45, "k": 4}, "hero_n_walkR": {"w": 34.5, "h": 45, "k": 4}, "hero_e_roll2": {"w": 34.5, "h": 45, "k": 4}, "hero_se_sit": {"w": 34.5, "h": 45, "k": 4}, "hero_s_walk3": {"w": 34.5, "h": 45, "k": 4}, "hero_s_roll0": {"w": 34.5, "h": 45, "k": 4}, "hero_e_roll3": {"w": 34.5, "h": 45, "k": 4}, "hero_se_roll0": {"w": 34.5, "h": 45, "k": 4}, "hero_s_walk4": {"w": 34.5, "h": 45, "k": 4}, "hero_s_roll1": {"w": 34.5, "h": 45, "k": 4}, "hero_s_hurt": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_walkR": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_hurt": {"w": 34.5, "h": 45, "k": 4}, "hero_e_strike": {"w": 34.5, "h": 45, "k": 4}, "hero_se_roll1": {"w": 34.5, "h": 45, "k": 4}, "hero_s_windA": {"w": 34.5, "h": 45, "k": 4}, "hero_s_walk5": {"w": 34.5, "h": 45, "k": 4}, "hero_s_roll2": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_fall0": {"w": 34.5, "h": 45, "k": 4}, "hero_n_run0": {"w": 34.5, "h": 45, "k": 4}, "hero_e_raise": {"w": 34.5, "h": 45, "k": 4}, "hero_se_windA": {"w": 34.5, "h": 45, "k": 4}, "hero_se_roll2": {"w": 34.5, "h": 45, "k": 4}, "hero_se_pickup": {"w": 34.5, "h": 45, "k": 4}, "hero_se_finish": {"w": 35.5, "h": 45, "k": 4}, "hero_s_windB": {"w": 34.5, "h": 45, "k": 4}, "hero_s_roll3": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_fall1": {"w": 35, "h": 45, "k": 4}, "hero_n_run1": {"w": 34.5, "h": 45, "k": 4}, "hero_n_raise": {"w": 34.5, "h": 45, "k": 4}, "hero_e_run0": {"w": 34.5, "h": 45, "k": 4}, "hero_e_fall0": {"w": 34.5, "h": 45, "k": 4}, "hero_se_windB": {"w": 34.5, "h": 45, "k": 4}, "hero_se_roll3": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_strike": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walk0": {"w": 34.5, "h": 45, "k": 4}, "hero_n_run2": {"w": 34.5, "h": 45, "k": 4}, "hero_e_run1": {"w": 34.5, "h": 45, "k": 4}, "hero_e_fall1": {"w": 40, "h": 45, "k": 4}, "hero_s_walkR": {"w": 34.5, "h": 45, "k": 4}, "hero_s_run0": {"w": 34.5, "h": 45, "k": 4}, "hero_ne_raise": {"w": 34.5, "h": 45, "k": 4}, "hero_n_windA": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walk1": {"w": 34.5, "h": 45, "k": 4}, "hero_n_run3": {"w": 34.5, "h": 45, "k": 4}, "hero_e_walkL": {"w": 34.5, "h": 45, "k": 4}, "hero_e_run2": {"w": 34.5, "h": 45, "k": 4}, "hero_se_walkR": {"w": 34.5, "h": 45, "k": 4}, "hero_s_run1": {"w": 34.5, "h": 45, "k": 4}, "hero_n_windB": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walkL": {"w": 34.5, "h": 45, "k": 4}, "hero_n_walk2": {"w": 34.5, "h": 45, "k": 4}, "hero_n_run4": {"w": 34.5, "h": 45, "k": 4}, "hero_e_run3": {"w": 34.5, "h": 45, "k": 4}, 
+                "elder_b_idle": {"w": 21, "h": 36, "k": 4}, "elder_f_blink": {"w": 21, "h": 36, "k": 4}, "elder_f_cower": {"w": 21, "h": 36, "k": 4}, "elder_f_gest": {"w": 21, "h": 36, "k": 4}, "elder_f_idle": {"w": 21, "h": 36, "k": 4}, "elder_f_look": {"w": 21, "h": 36, "k": 4}, "elder_f_talk": {"w": 21, "h": 36, "k": 4}, "fisher_b_idle": {"w": 28, "h": 40, "k": 4}, "fisher_f_blink": {"w": 28, "h": 40, "k": 4}, "fisher_f_cower": {"w": 28, "h": 40, "k": 4}, "fisher_f_gest": {"w": 28, "h": 40, "k": 4}, "fisher_f_idle": {"w": 28, "h": 40, "k": 4}, "fisher_f_look": {"w": 28, "h": 40, "k": 4}, "fisher_f_talk": {"w": 28, "h": 40, "k": 4}, "innkeeper_b_idle": {"w": 20, "h": 37, "k": 4}, "innkeeper_f_blink": {"w": 20, "h": 37, "k": 4}, "innkeeper_f_cower": {"w": 20, "h": 37, "k": 4}, "innkeeper_f_gest": {"w": 20, "h": 37, "k": 4}, "innkeeper_f_idle": {"w": 20, "h": 37, "k": 4}, "innkeeper_f_look": {"w": 20, "h": 37, "k": 4}, "innkeeper_f_talk": {"w": 20, "h": 37, "k": 4}, "kid_boy_b_idle": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_blink": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_cower": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_gest": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_idle": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_look": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_play_gs": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_play_mace": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_talk": {"w": 21, "h": 33, "k": 4}, "kid_girl_b_idle": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_blink": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_cower": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_gest": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_idle": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_look": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_talk": {"w": 19, "h": 28, "k": 4}, "messenger_b_idle": {"w": 33, "h": 50, "k": 4}, "messenger_f_beam": {"w": 33, "h": 50, "k": 4}, "messenger_f_blink": {"w": 33, "h": 50, "k": 4}, "messenger_f_cast": {"w": 33, "h": 50, "k": 4}, "messenger_f_gest": {"w": 33, "h": 50, "k": 4}, "messenger_f_hurt": {"w": 33, "h": 50, "k": 4}, "messenger_f_idle": {"w": 33, "h": 50, "k": 4}, "messenger_f_look": {"w": 33, "h": 50, "k": 4}, "messenger_f_staff": {"w": 33, "h": 50, "k": 4}, "messenger_f_talk": {"w": 33, "h": 50, "k": 4}, "messenger_f_zap": {"w": 33, "h": 50, "k": 4}, "messenger_kneel_f_blink": {"w": 26, "h": 34, "k": 4}, "messenger_kneel_f_idle": {"w": 26, "h": 34, "k": 4}, "messenger_kneel_f_talk": {"w": 26, "h": 34, "k": 4}, "smith_b_idle": {"w": 26, "h": 41, "k": 4}, "smith_f_blink": {"w": 26, "h": 41, "k": 4}, "smith_f_gest": {"w": 26, "h": 41, "k": 4}, "smith_f_idle": {"w": 26, "h": 41, "k": 4}, "smith_f_look": {"w": 26, "h": 41, "k": 4}, "smith_f_talk": {"w": 26, "h": 41, "k": 4}, "villager_f_b_idle": {"w": 21, "h": 38, "k": 4}, "villager_f_f_blink": {"w": 21, "h": 38, "k": 4}, "villager_f_f_cower": {"w": 21, "h": 38, "k": 4}, "villager_f_f_gest": {"w": 21, "h": 38, "k": 4}, "villager_f_f_idle": {"w": 21, "h": 38, "k": 4}, "villager_f_f_look": {"w": 21, "h": 38, "k": 4}, "villager_f_f_talk": {"w": 21, "h": 38, "k": 4}, "villager_m_b_idle": {"w": 23, "h": 40, "k": 4}, "villager_m_f_blink": {"w": 23, "h": 40, "k": 4}, "villager_m_f_cower": {"w": 23, "h": 40, "k": 4}, "villager_m_f_gest": {"w": 23, "h": 40, "k": 4}, "villager_m_f_idle": {"w": 23, "h": 40, "k": 4}, "villager_m_f_look": {"w": 23, "h": 40, "k": 4}, "villager_m_f_talk": {"w": 23, "h": 40, "k": 4}, "bandit_b_hurt": {"w": 48, "h": 40, "k": 4}, "bandit_b_idle": {"w": 48, "h": 40, "k": 4}, "bandit_b_strike": {"w": 48, "h": 40, "k": 4}, "bandit_b_wind": {"w": 48, "h": 40, "k": 4}, "bandit_e_walk0": {"w": 48, "h": 40, "k": 4}, "bandit_e_walk1": {"w": 48, "h": 40, "k": 4}, "bandit_e_walk2": {"w": 48, "h": 40, "k": 4}, "bandit_f_die0": {"w": 48, "h": 40, "k": 4}, "bandit_f_die1": {"w": 48, "h": 40, "k": 4}, "bandit_f_hurt": {"w": 48, "h": 40, "k": 4}, "bandit_f_idle": {"w": 48, "h": 40, "k": 4}, "bandit_f_rec": {"w": 48, "h": 40, "k": 4}, "bandit_f_strike": {"w": 48, "h": 40, "k": 4}, "bandit_f_wind": {"w": 48, "h": 40, "k": 4}, "cultist_b_hurt": {"w": 50, "h": 40, "k": 4}, "cultist_b_idle": {"w": 50, "h": 40, "k": 4}, "cultist_b_strike": {"w": 50, "h": 40, "k": 4}, "cultist_b_wind": {"w": 50, "h": 40, "k": 4}, "cultist_bound_f_blink": {"w": 19, "h": 30, "k": 4}, "cultist_bound_f_idle": {"w": 19, "h": 30, "k": 4}, "cultist_bound_f_talk": {"w": 19, "h": 30, "k": 4}, "cultist_e_walk0": {"w": 50, "h": 40, "k": 4}, "cultist_e_walk1": {"w": 50, "h": 40, "k": 4}, "cultist_e_walk2": {"w": 50, "h": 40, "k": 4}, "cultist_f_die0": {"w": 50, "h": 40, "k": 4}, "cultist_f_die1": {"w": 50, "h": 40, "k": 4}, "cultist_f_hurt": {"w": 50, "h": 40, "k": 4}, "cultist_f_idle": {"w": 50, "h": 40, "k": 4}, "cultist_f_rec": {"w": 50, "h": 40, "k": 4}, "cultist_f_strike": {"w": 50, "h": 40, "k": 4}, "cultist_f_wind": {"w": 50, "h": 40, "k": 4}, "cultist_kneel_f_blink": {"w": 22, "h": 31, "k": 4}, "cultist_kneel_f_idle": {"w": 22, "h": 31, "k": 4}, "cultist_kneel_f_talk": {"w": 22, "h": 31, "k": 4}, "owner_b_idle": {"w": 19, "h": 39, "k": 4}, "owner_f_blink": {"w": 19, "h": 39, "k": 4}, "owner_f_idle": {"w": 19, "h": 39, "k": 4}, "owner_f_talk": {"w": 19, "h": 39, "k": 4}, "owner_kneel_f_blink": {"w": 22, "h": 29, "k": 4}, "owner_kneel_f_idle": {"w": 22, "h": 29, "k": 4}, "owner_kneel_f_talk": {"w": 22, "h": 29, "k": 4}, "skeleton_b_hurt": {"w": 51, "h": 46, "k": 4}, "skeleton_b_idle": {"w": 51, "h": 46, "k": 4}, "skeleton_b_strike": {"w": 51, "h": 46, "k": 4}, "skeleton_b_wind": {"w": 51, "h": 46, "k": 4}, "skeleton_e_walk0": {"w": 51, "h": 46, "k": 4}, "skeleton_e_walk1": {"w": 51, "h": 46, "k": 4}, "skeleton_e_walk2": {"w": 51, "h": 46, "k": 4}, "skeleton_f_die0": {"w": 51, "h": 46, "k": 4}, "skeleton_f_die1": {"w": 51, "h": 46, "k": 4}, "skeleton_f_hurt": {"w": 51, "h": 46, "k": 4}, "skeleton_f_idle": {"w": 51, "h": 46, "k": 4}, "skeleton_f_rec": {"w": 51, "h": 46, "k": 4}, "skeleton_f_rise0": {"w": 51, "h": 46, "k": 4}, "skeleton_f_rise1": {"w": 51, "h": 46, "k": 4}, "skeleton_f_rise2": {"w": 51, "h": 46, "k": 4}, "skeleton_f_strike": {"w": 51, "h": 46, "k": 4}, "skeleton_f_wind": {"w": 51, "h": 46, "k": 4}, "spearman_b_hurt": {"w": 45, "h": 44, "k": 4}, "spearman_b_idle": {"w": 45, "h": 44, "k": 4}, "spearman_b_thrust": {"w": 45, "h": 44, "k": 4}, "spearman_b_wind": {"w": 45, "h": 44, "k": 4}, "spearman_e_walk0": {"w": 45, "h": 44, "k": 4}, "spearman_e_walk1": {"w": 45, "h": 44, "k": 4}, "spearman_e_walk2": {"w": 45, "h": 44, "k": 4}, "spearman_f_die0": {"w": 45, "h": 44, "k": 4}, "spearman_f_die1": {"w": 45, "h": 44, "k": 4}, "spearman_f_hurt": {"w": 45, "h": 44, "k": 4}, "spearman_f_idle": {"w": 45, "h": 44, "k": 4}, "spearman_f_rec": {"w": 45, "h": 44, "k": 4}, "spearman_f_thrust": {"w": 45, "h": 44, "k": 4}, "spearman_f_wind": {"w": 45, "h": 44, "k": 4}, "xbow_b_aim": {"w": 39, "h": 41, "k": 4}, "xbow_b_hurt": {"w": 39, "h": 41, "k": 4}, "xbow_b_idle": {"w": 39, "h": 41, "k": 4}, "xbow_e_walk0": {"w": 39, "h": 41, "k": 4}, "xbow_e_walk1": {"w": 39, "h": 41, "k": 4}, "xbow_e_walk2": {"w": 39, "h": 41, "k": 4}, "xbow_f_aim": {"w": 39, "h": 41, "k": 4}, "xbow_f_die0": {"w": 39, "h": 41, "k": 4}, "xbow_f_die1": {"w": 39, "h": 41, "k": 4}, "xbow_f_hurt": {"w": 39, "h": 41, "k": 4}, "xbow_f_idle": {"w": 39, "h": 41, "k": 4}, "xbow_f_shoot": {"w": 39, "h": 41, "k": 4}, "fisher_b_run0": {"w": 28, "h": 40, "k": 4}, "fisher_b_run1": {"w": 28, "h": 40, "k": 4}, "fisher_b_run2": {"w": 28, "h": 40, "k": 4}, "fisher_b_run3": {"w": 28, "h": 40, "k": 4}, "fisher_f_run0": {"w": 28, "h": 40, "k": 4}, "fisher_f_run1": {"w": 28, "h": 40, "k": 4}, "fisher_f_run2": {"w": 28, "h": 40, "k": 4}, "fisher_f_run3": {"w": 28, "h": 40, "k": 4}, "kid_boy_b_run0": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_run1": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_run2": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_run3": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_walk0": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_walk1": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_walk2": {"w": 21, "h": 33, "k": 4}, "kid_boy_b_walk3": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_run0": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_run1": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_run2": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_run3": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_walk0": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_walk1": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_walk2": {"w": 21, "h": 33, "k": 4}, "kid_boy_f_walk3": {"w": 21, "h": 33, "k": 4}, "kid_girl_b_run0": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_run1": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_run2": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_run3": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_walk0": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_walk1": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_walk2": {"w": 19, "h": 28, "k": 4}, "kid_girl_b_walk3": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_run0": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_run1": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_run2": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_run3": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_walk0": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_walk1": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_walk2": {"w": 19, "h": 28, "k": 4}, "kid_girl_f_walk3": {"w": 19, "h": 28, "k": 4}, "messenger_b_walk0": {"w": 33, "h": 50, "k": 4}, "messenger_b_walk1": {"w": 33, "h": 50, "k": 4}, "messenger_b_walk2": {"w": 33, "h": 50, "k": 4}, "messenger_b_walk3": {"w": 33, "h": 50, "k": 4}, "messenger_f_walk0": {"w": 33, "h": 50, "k": 4}, "messenger_f_walk1": {"w": 33, "h": 50, "k": 4}, "messenger_f_walk2": {"w": 33, "h": 50, "k": 4}, "messenger_f_walk3": {"w": 33, "h": 50, "k": 4}, 
+                "witch": {"w": 21, "h": 36, "k": 4}, "witch_kneel": {"w": 17, "h": 24, "k": 4}, "skeleton": {"w": 19.5, "h": 29, "k": 4}, "sumunjang": {"w": 16.25, "h": 36, "k": 4}, "sumunjang_r": {"w": 16.25, "h": 36, "k": 4},
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                "hero_n_strike": {"w": 24, "h": 35.25, "k": 4},
+                "hero_s_idle":  {
+                                    "w":  34.5,
+                                    "h":  45,
+                                    "k":  4
+                                },
+                "hero_s_walkL":  {
+                                     "w":  19,
+                                     "h":  40,
+                                     "k":  4
+                                 },
+                "hero_s_walkR":  {
+                                     "w":  19,
+                                     "h":  40,
+                                     "k":  4
+                                 },
+                "hero_se_idle":  {
+                                     "w":  34.5,
+                                     "h":  45,
+                                     "k":  4
+                                 },
+                "hero_se_walkL":  {
+                                      "w":  17,
+                                      "h":  38,
+                                      "k":  4
+                                  },
+                "hero_se_walkR":  {
+                                      "w":  16,
+                                      "h":  38,
+                                      "k":  4
+                                  },
+                "hero_e_idle":  {
+                                    "w":  34.5,
+                                    "h":  45,
+                                    "k":  4
+                                },
+                "hero_e_walkL":  {
+                                     "w":  16,
+                                     "h":  39,
+                                     "k":  4
+                                 },
+                "hero_e_walkR":  {
+                                     "w":  8,
+                                     "h":  38,
+                                     "k":  4
+                                 },
+                "hero_ne_idle":  {
+                                     "w":  34.5,
+                                     "h":  45,
+                                     "k":  4
+                                 },
+                "hero_ne_walkL":  {
+                                      "w":  17,
+                                      "h":  37,
+                                      "k":  4
+                                  },
+                "hero_ne_walkR":  {
+                                      "w":  15,
+                                      "h":  38,
+                                      "k":  4
+                                  },
+                "hero_n_idle":  {
+                                    "w":  34.5,
+                                    "h":  45,
+                                    "k":  4
+                                },
+                "hero_n_walkL":  {
+                                     "w":  18,
+                                     "h":  39,
+                                     "k":  4
+                                 },
+                "hero_n_walkR":  {
+                                     "w":  18,
+                                     "h":  39,
+                                     "k":  4
+                                 },
+                "wpn_gs":  {
+                               "w":  6,
+                               "h":  40,
+                               "k":  4
+                           },
+                "wpn_mace":  {
+                                 "w":  8,
+                                 "h":  26,
+                                 "k":  4
+                             },
+                "messenger":  {
+                                  "w":  14,
+                                  "h":  30,
+                                  "k":  4
+                              },
+                "messenger_kneel":  {
+                                        "w":  14,
+                                        "h":  22,
+                                        "k":  4
+                                    },
+                "messenger_dead":  {
+                                       "w":  42,
+                                       "h":  20,
+                                       "k":  4
+                                   },
+                "villager_m":  {
+                                   "w":  10,
+                                   "h":  26,
+                                   "k":  4
+                               },
+                "villager_f":  {
+                                   "w":  10,
+                                   "h":  26,
+                                   "k":  4
+                               },
+                "elder":  {
+                              "w":  12,
+                              "h":  26,
+                              "k":  4
+                          },
+                "smith":  {
+                              "w":  19,
+                              "h":  28,
+                              "k":  4
+                          },
+                "innkeeper":  {
+                                  "w":  12,
+                                  "h":  26,
+                                  "k":  4
+                              },
+                "kid_boy":  {
+                                "w":  10,
+                                "h":  18,
+                                "k":  4
+                            },
+                "kid_girl":  {
+                                 "w":  6,
+                                 "h":  18,
+                                 "k":  4
+                             },
+                "bandit":  {
+                               "w":  16,
+                               "h":  28,
+                               "k":  4
+                           },
+                "xbow":  {
+                             "w":  17,
+                             "h":  28,
+                             "k":  4
+                         },
+                "cultist":  {
+                                "w":  16,
+                                "h":  28,
+                                "k":  4
+                            },
+                "cultist_kneel":  {
+                                      "w":  14,
+                                      "h":  20,
+                                      "k":  4
+                                  },
+                "gateknight":  {
+                                   "w":  27,
+                                   "h":  38,
+                                   "k":  4
+                               },
+                "gateknight_kneel":  {
+                                         "w":  26,
+                                         "h":  28,
+                                         "k":  4
+                                     },
+                "owner":  {
+                              "w":  16,
+                              "h":  28,
+                              "k":  4
+                          },
+                "owner_kneel":  {
+                                    "w":  17,
+                                    "h":  22,
+                                    "k":  4
+                                },
+                "dog":  {
+                            "w":  24,
+                            "h":  16,
+                            "k":  4
+                        },
+                "wolf":  { "w": 58, "h": 52, "k": 4 },
+                "axechief":  { "w": 27, "h": 36, "k": 4 },
+                "spearman":  { "w": 15, "h": 31, "k": 4 },
+                "bear":  {
+                             "w":  48,
+                             "h":  30,
+                             "k":  4
+                         },
+                "bear_down":  {
+                                  "w":  48,
+                                  "h":  21,
+                                  "k":  4
+                              },
+                "fisher":  {
+                               "w":  9,
+                               "h":  24,
+                               "k":  4
+                           },
+                "fisher_drown":  {
+                                     "w":  30,
+                                     "h":  21,
+                                     "k":  4
+                                 }
+            },
+    "prop":  {
+                "ms_slab": {"w": 46.0, "h": 40.25, "k": 4}, "ms_slab_scratched": {"w": 46.0, "h": 28.25, "k": 4}, "ms_slab_gold": {"w": 46.0, "h": 30.25, "k": 4}, "ms_footprints": {"w": 40.0, "h": 20.0, "k": 4}, "ms_cloth_scrap": {"w": 16.0, "h": 14.25, "k": 4}, "ms_candles": {"w": 16.0, "h": 18.75, "k": 4}, "ms_cushions": {"w": 26.0, "h": 18.0, "k": 4}, "ms_statue_headless": {"w": 31.75, "h": 46.0, "k": 4}, "ms_prayer_bench": {"w": 28.0, "h": 28.0, "k": 4}, "ms_window": {"w": 13.25, "h": 36.0, "k": 4}, "ms_doorframe": {"w": 44.0, "h": 55.0, "k": 4}, "ms_mural_off": {"w": 22.25, "h": 40.0, "k": 4}, "ms_mural_on": {"w": 22.25, "h": 40.0, "k": 4}, "ms_summon_circle": {"w": 64.0, "h": 50.5, "k": 4}, "ms_soldier_grave": {"w": 24.0, "h": 20.0, "k": 4}, "ms_green_lantern": {"w": 12.5, "h": 30.0, "k": 4}, "ms_arch_pillar": {"w": 28.75, "h": 48.0, "k": 4}, "ms_gravestone_defaced": {"w": 15.25, "h": 24.0, "k": 4}, "ms_wreath": {"w": 16.0, "h": 13.0, "k": 4}, "ms_shovel_mound": {"w": 22.0, "h": 28.0, "k": 4}, "ms_coffin_open": {"w": 44.0, "h": 38.0, "k": 4}, "ms_looter_camp": {"w": 32.0, "h": 24.5, "k": 4}, "ms_bedrolls": {"w": 40.0, "h": 30.5, "k": 4}, "ms_dog_chain": {"w": 18.0, "h": 12.5, "k": 4}, "ms_arrow_corpse": {"w": 32.0, "h": 25.5, "k": 4}, "ms_arrows_floor": {"w": 16.0, "h": 16.0, "k": 4}, "ms_bandit_camp": {"w": 30.0, "h": 22.25, "k": 4}, "ms_boat": {"w": 50.0, "h": 30.75, "k": 4}, "ms_laundry": {"w": 20.0, "h": 19.0, "k": 4}, "ms_hat_float": {"w": 12.0, "h": 9.25, "k": 4}, "ms_refugee_cart": {"w": 44.0, "h": 44.25, "k": 4}, "ms_cult_banner": {"w": 12.75, "h": 44.0, "k": 4}, "ms_play_circle": {"w": 50.0, "h": 36.75, "k": 4}, "ms_well": {"w": 30.0, "h": 29.5, "k": 4}, "ms_well_low": {"w": 30.0, "h": 29.5, "k": 4}, "ms_waterjar": {"w": 12.0, "h": 16.75, "k": 4}, "ms_flower": {"w": 8.0, "h": 15.0, "k": 4}, "ms_inn_lantern": {"w": 19.75, "h": 40.0, "k": 4}, "ms_woodpile": {"w": 26.0, "h": 21.5, "k": 4}, "ms_anvil": {"w": 24.0, "h": 22.75, "k": 4}, "ms_barrels": {"w": 20.0, "h": 28.25, "k": 4}, "ms_charm_post": {"w": 11.5, "h": 30.0, "k": 4}, "ms_cairn": {"w": 23.5, "h": 22.0, "k": 4}, "ms_chain_sacks": {"w": 26.0, "h": 22.25, "k": 4}, "ms_warning_stake": {"w": 14.5, "h": 32.0, "k": 4}, "ms_charcoal_camp": {"w": 30.0, "h": 23.5, "k": 4}, "ms_beast_tracks": {"w": 44.0, "h": 22.0, "k": 4}, "ms_kiln_ruined": {"w": 50.0, "h": 55.5, "k": 4}, "ms_fallen_log": {"w": 84.0, "h": 57.5, "k": 4}, "ms_trap": {"w": 16.0, "h": 12.75, "k": 4}, "ms_hung_game": {"w": 20.75, "h": 40.0, "k": 4}, "ms_note_tree": {"w": 40.5, "h": 58.0, "k": 4}, "ms_marked_tree": {"w": 40.5, "h": 52.0, "k": 4}, "ms_bear_stake": {"w": 28.0, "h": 37.75, "k": 4}, "ms_ledger": {"w": 10.0, "h": 8.75, "k": 4}, "ms_wolf_bed": {"w": 38.0, "h": 33.25, "k": 4}, "ms_offering_bowl": {"w": 14.0, "h": 12.5, "k": 4}, "ms_fur_tuft": {"w": 10.0, "h": 9.25, "k": 4}, "ms_signpost_cloth": {"w": 24.5, "h": 36.0, "k": 4}, "ms_g_crack": {"w": 32.0, "h": 22.75, "k": 4}, "ms_g_puddle": {"w": 22.0, "h": 14.5, "k": 4}, "ms_g_moss": {"w": 26.0, "h": 17.75, "k": 4}, "ms_g_leaves": {"w": 28.0, "h": 19.75, "k": 4}, "ms_g_ash": {"w": 26.0, "h": 18.25, "k": 4}, "ms_g_stones": {"w": 24.0, "h": 15.75, "k": 4}, "ms_slab_gold_b": {"w": 46.0, "h": 30.25, "k": 4},
+                "stairs_down": {"w": 70, "h": 64.25, "k": 4}, "stairs_up": {"w": 58, "h": 61.5, "k": 4}, "roots": {"w": 34, "h": 36.5, "k": 4}, "roots_hang": {"w": 25.5, "h": 40, "k": 4}, "torch": {"w": 13.25, "h": 44, "k": 4},
+                "gwanghwamun": {"w": 250, "h": 138.25, "k": 4}, "haetae": {"w": 34, "h": 32.5, "k": 4}, "haetae_l": {"w": 34, "h": 32.5, "k": 4}, "gwana": {"w": 124, "h": 104.75, "k": 4}, "gwana_l": {"w": 124, "h": 104.75, "k": 4}, "torchstand": {"w": 13.75, "h": 46, "k": 4}, "bugaksan": {"w": 520, "h": 195, "k": 2},
+                 "house_a":  {
+                                 "w":  98,
+                                 "h":  99,
+                                 "k":  4
+                             },
+                 "house_b":  {
+                                 "w":  86,
+                                 "h":  108,
+                                 "k":  4
+                             },
+                 "inn":  {
+                             "w":  106,
+                             "h":  122,
+                             "k":  4
+                         },
+                 "smithy":  {
+                                "w":  90,
+                                "h":  91,
+                                "k":  4
+                            },
+                 "gallows":  {
+                                 "w":  54,
+                                 "h":  80,
+                                 "k":  4
+                             },
+                 "ruinwall":  {
+                                  "w":  72,
+                                  "h":  84,
+                                  "k":  4
+                              },
+                 "tree_dead":  {
+                                   "w":  45,
+                                   "h":  58,
+                                   "k":  4
+                               },
+                 "pine":  {
+                              "w":  31,
+                              "h":  66,
+                              "k":  4
+                          },
+                 "bush":  {
+                              "w":  24,
+                              "h":  22,
+                              "k":  4
+                          },
+                 "rubble":  {
+                                "w":  32,
+                                "h":  24,
+                                "k":  4
+                            },
+                 "grave":  {
+                               "w":  16,
+                               "h":  20,
+                               "k":  4
+                           },
+                 "barrel":  {
+                                "w":  13,
+                                "h":  18,
+                                "k":  4
+                            },
+                 "crate":  {
+                               "w":  20,
+                               "h":  22,
+                               "k":  4
+                           },
+                 "cart":  {
+                              "w":  42,
+                              "h":  35,
+                              "k":  4
+                          },
+                 "campfire":  {
+                                  "w":  24,
+                                  "h":  21,
+                                  "k":  4
+                              },
+                 "herb":  {
+                              "w":  16,
+                              "h":  15,
+                              "k":  4
+                          },
+                 "kiln":  {
+                              "w":  50,
+                              "h":  40,
+                              "k":  4
+                          },
+                 "hut":  {
+                             "w":  66,
+                             "h":  69,
+                             "k":  4
+                         },
+                 "pillar":  {
+                                "w":  23,
+                                "h":  52,
+                                "k":  4
+                            },
+                 "altar":  {
+                               "w":  42,
+                               "h":  38,
+                               "k":  4
+                           },
+                 "angel":  {
+                               "w":  32,
+                               "h":  48,
+                               "k":  4
+                           },
+                 "arrowtrap":  {
+                                   "w":  22,
+                                   "h":  29,
+                                   "k":  4
+                               },
+                 "shield":  {
+                                "w":  12,
+                                "h":  20,
+                                "k":  4
+                            },
+                 "sarcophagus":  {
+                                     "w":  46,
+                                     "h":  48,
+                                     "k":  4
+                                 },
+                 "brazier":  {
+                                 "w":  14,
+                                 "h":  32,
+                                 "k":  4
+                             },
+                 "scroll":  {
+                                "w":  12,
+                                "h":  10,
+                                "k":  4
+                            },
+                 "forestgate":  { "w": 72, "h": 70, "k": 4 },
+                 "forestgate_open":  { "w": 72, "h": 70, "k": 4 },
+                 "signpost":  {
+                                  "w":  24,
+                                  "h":  36,
+                                  "k":  4
+                              },
+                 "bones":  {
+                               "w":  24,
+                               "h":  22,
+                               "k":  4
+                           },
+                 "arch":  {
+                              "w":  47,
+                              "h":  58,
+                              "k":  4
+                          },
+                 "pedestal":  {
+                                  "w":  26,
+                                  "h":  32,
+                                  "k":  4
+                              },
+                 "reeds":  {
+                               "w":  24,
+                               "h":  30,
+                               "k":  4
+                           },
+                 "menhir":  {
+                                "w":  23,
+                                "h":  46,
+                                "k":  4
+                            }
+             },
+    "tile":  {
+                "slab_worn": {"w": 32, "h": 16, "n": 4, "k": 4},
+                "crypt": {"w": 32, "h": 16, "n": 4, "k": 4}, "wall_earth": {"w": 32, "h": 40, "n": 3, "k": 4}, "wall_gungjang": {"w": 32, "h": 40, "n": 3, "k": 4},
+                 "dirt":  {
+                              "w":  32,
+                              "h":  16,
+                              "n":  4,
+                              "k":  4
+                          },
+                 "dirt_w":  {
+                                "w":  32,
+                                "h":  16,
+                                "n":  4,
+                                "k":  4
+                            },
+                 "cobble":  {
+                                "w":  32,
+                                "h":  16,
+                                "n":  4,
+                                "k":  4
+                            },
+                 "grass":  {
+                               "w":  32,
+                               "h":  16,
+                               "n":  4,
+                               "k":  4
+                           },
+                 "grass_w":  {
+                                 "w":  32,
+                                 "h":  16,
+                                 "n":  4,
+                                 "k":  4
+                             },
+                 "forest":  {
+                                "w":  32,
+                                "h":  16,
+                                "n":  4,
+                                "k":  4
+                            },
+                 "forest_w":  {
+                                  "w":  32,
+                                  "h":  16,
+                                  "n":  4,
+                                  "k":  4
+                              },
+                 "slab":  {
+                              "w":  32,
+                              "h":  16,
+                              "n":  4,
+                              "k":  4
+                          },
+                 "tomb":  {
+                              "w":  32,
+                              "h":  16,
+                              "n":  4,
+                              "k":  4
+                          },
+                 "water":  {
+                               "w":  32,
+                               "h":  16,
+                               "n":  4,
+                               "k":  4
+                           },
+                 "wall_stone":  {
+                                    "w":  32,
+                                    "h":  40,
+                                    "n":  3,
+                                    "k":  4
+                                },
+                 "wall_tomb":  {
+                                   "w":  32,
+                                   "h":  40,
+                                   "n":  3,
+                                   "k":  4
+                               },
+                 "wall_wood":  {
+                                   "w":  32,
+                                   "h":  40,
+                                   "n":  3,
+                                   "k":  4
+                               }
+             },
+    "cg":  {
+               "title":  {
+                             "w":  340,
+                             "h":  255,
+                             "k":  3
+                         },
+               "wake":  {
+                            "w":  340,
+                            "h":  255,
+                            "k":  3
+                        },
+               "reveal":  {
+                              "w":  340,
+                              "h":  255,
+                              "k":  3
+                          },
+               "end_a":  {
+                             "w":  340,
+                             "h":  255,
+                             "k":  3
+                         },
+               "end_b":  {
+                             "w":  340,
+                             "h":  255,
+                             "k":  3
+                         },
+               "end_c":  {
+                             "w":  340,
+                             "h":  255,
+                             "k":  3
+                         },
+               "mural":  {
+                             "w":  96,
+                             "h":  96,
+                             "k":  4
+                         }
+           }
+}

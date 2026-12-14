@@ -1,0 +1,19 @@
+# publish only the games, the event build, the readme and the two council docs (D-222)
+/*
+!/.gitignore
+!/README.md
+!/index.html
+!/readme/
+!/game_v1/
+!/game_v2/
+!/game_v3/
+!/gw_event/
+!/docs/
+/docs/*
+!/docs/council/
+/docs/council/*
+!/docs/council/plan.md
+!/docs/council/TASKS.md
+*.bak*
+*.tmp
+*.orig*
