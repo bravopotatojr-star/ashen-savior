@@ -510,7 +510,9 @@ function atkMulFor(a) { return Math.pow(1.1, a - 1); }
 function retryOnFightStart() { const c = retryCount(), a = gwAttempt(); ev.autoFirst = a === TIER_MAX && c < TIER_MAX; setRetryCount(Math.min(TIER_MAX, c + 1)); return a; }
 function retryOnWin() { /* D-252: a victory no longer starts the count over */ }
 export function resetRetry() { try { localStorage.removeItem(RETRY_KEY); } catch { /* private mode */ } } // D-252: a new game only
-const voiceTier = (a) => Math.min(5, a); // Soot's per-attempt moods and lines exist for 1..5; tier 6 keeps the fifth
+// Soot's per-attempt moods and lines exist for 1..5. Tier 6 (council D-252 r1): drunk (5) until the first plaza win, then the
+// off-duty grumble (4) - the drunk gag pays off piled-up failures and would wear out if it lasted forever after a win
+const voiceTier = (a) => a >= TIER_MAX ? (curGame && curGame.state && curGame.state.flags.gwWins > 0 ? 4 : 5) : Math.min(5, a);
 window.__gwRetry = { get: gwAttempt, count: retryCount }; // read-only (final review evidence)
 window.__gw3 = { get ev() { return ev; } };
 // EV-CM: what the cameos may read and call (they never touch the fight)
@@ -522,7 +524,8 @@ const cameoApi = {
   // D-252: Sifu helps - the tier, his blows (through hurtHead, x the tier multiplier) and the stun on his last blow (shared rules)
   tier: () => ev.attempt || 1, atkMul: () => ev.atkMul || 1,
   hurt: (i, dmg) => hurtHead(i, dmg, "sifu"), stun: (i, dur) => stunHead(i, dur),
-  cheer: () => { if (Math.random() < 0.4) ai(Math.random() < 0.5 ? 91 : 92); },
+  // now and then (half the combos, 25 s apart, only into a quiet moment - forced past the reaction gap, which otherwise always ate it)
+  cheer: () => { if (ev.phase !== "fight" || Math.random() >= 0.5 || ev.clock - (ev.sifuCheer ?? -99) < 25 || !(ev.clock > vo.until + 0.3 && ev.clock > vo.subUntil)) return; ev.sifuCheer = ev.clock; ai(Math.random() < 0.5 ? 91 : 92, { force: true }); },
 }; // test hook (WP-90): read the running event state
 // D-45-2 (user): a head hit by a singijeon volley is stunned. Council numbers (D-49): 2.5 s, the big head 2.0 s;
 // no stacking while stunned, then STUN_IMMUNE s of immunity so volleys every 15 s can never chain into a lock.

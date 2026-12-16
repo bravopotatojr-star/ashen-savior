@@ -158,9 +158,9 @@ game.pops = [];
 game.popExp = (n, at) => { if (n > 0) game.pops.push({ s: "+" + n + " EXP", at, t0: game.time }); };
 function drawPops(g) {
   if (!game.pops.length) return;
-  game.pops = game.pops.filter((p) => game.time - p.t0 < 1.8);
+  game.pops = game.pops.filter((p) => game.time - p.t0 < 2.4);
   for (const p of game.pops) {
-    const k = (game.time - p.t0) / 1.8;
+    const k = (game.time - p.t0) / 2.4;
     const s = p.at.sx != null ? { x: p.at.sx, y: p.at.sy } : toScreen(p.at.x, p.at.y - 0.9);
     const w = p.s.length * 8, x = Math.round(s.x - w / 2), y = Math.round(s.y - 14 * Math.min(1, k * 2));
     g.save(); g.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3; g.translate(x, y); g.scale(2, 2);
