@@ -28,7 +28,9 @@ function loadOne(key, src) {
 }
 export function load() {
   if (loading) return;
-  loading = Promise.all([...NAMES.map((n) => loadOne(n, `assets/img/gw/${n}.png`)), ...YOUNG.map((n) => loadOne("y:" + n, `assets/img/gw/young/${n}.png`))]);
+  loading = Promise.all([...NAMES.map((n) => loadOne(n, `assets/img/gw/${n}.png`)), ...YOUNG.map((n) => loadOne("y:" + n, `assets/img/gw/young/${n}.png`)),
+    ...NAMES.filter((n) => /_(atk)$|^gw_cm_ronin[23]_/.test(n)).map((n) => loadOne("h:" + n, `assets/img/gw/young/heroes/${n}.png`)),
+    ...["gw_cm_toro_jab", "gw_cm_rel_leap", "gw_cm_doc_scalpel"].map((n) => loadOne("h:" + n, `assets/img/gw/young/heroes/${n}.png`)), loadOne("gw_cm_doc_scalpel", "assets/img/gw/gw_cm_doc_scalpel.png")]); // + round 2 (if there) // D-256/D-258 hit frames + the ronin pair
 }
 const pic = (...names) => { for (const n of names) { const im = G["y:" + n] || G[n]; if (im) return im; } return null; };
 
@@ -40,7 +42,7 @@ const CAST = [
   // D-258 (user 「로닌은 3인 1조」): two more ronin stand with him, flee and come back with him, and share his one turn
   { id: "ronin2", base: "ronin", lead: "ronin", m: 1, x: 7.95, y: 6.5, dir: 1, shout: 1.5, run: 2.7, calm: true, join: 4 },
   { id: "ronin3", base: "ronin", lead: "ronin", m: 2, x: 7.25, y: 5.95, dir: 1, shout: 1.6, run: 2.5, calm: true, join: 4 },
-  { id: "doc", x: 8.05, y: 6.85, dir: 1, shout: 0.8, say: "흥미롭군! 그리고, 싫어!", file: "gw_cm_doc", run: 3.8, zig: true, join: 5, atkSay: "과학의 주먹이다!" },
+  { id: "doc", x: 8.05, y: 6.85, dir: 1, shout: 0.8, say: "흥미롭군! 그리고, 싫어!", file: "gw_cm_doc", run: 3.8, zig: true, join: 5, atkSay: "메스 세 자루, 받아라!", throw: true },
 ];
 const SIFU = { x: 2.75, y: 7.15 };
 // D-252 (user): Sifu helps and grows with the tier - leaps every 22/20/17/15/12/10 s, his four blows hurt (2 each x the
@@ -127,37 +129,86 @@ function heroTurns(api) {
   const off = api.toSx(pick.x) + pick.dir * 150; // off the edge of the view on its own side
   const hd = pickHead(api, off, sifuHead());
   if (hd == null) return;
-  crew.forEach((c, j) => { c.state = "strike"; c.t0 = now + j * 0.12; c.last = now; c.hd = hd; c.hit = false; c.offX = off + c.dir * j * 10; c.share = 1 / crew.length; c.m = j; });
+  crew.forEach((c, j) => { c.state = "strike"; c.t0 = now + j * 0.12; c.last = now; c.hd = hd; c.hit = false; c.n = 0; c.fr = null; c.knives = null; c.offX = off + c.dir * j * 10; c.share = 1 / crew.length; c.m = j; });
   S.turn.on = pick; S.turn.crew = crew.length;
   (S.turnLog = S.turnLog || []).push({ id: pick.id, crew: crew.length, F: +F.toFixed(2), hd, gapAfterLast: +(now - S.turn.lastEnd).toFixed(2) });
   api.bubble(pick.atkSay, api.toSx(pick.x), api.toSy(pick.y) - 40, 1.6);
   api.play(`gw_cm_${pick.id}_atk`, (pick.id === "ronin" ? 0.8 : 0.6) * api.voiceGain, 1); // the hero's shout (audio lane; the calm ronin +2.5 dB)
 }
-// rush in (0.45 s) - jump (0.4) - the hit (0.3, damage at 0.9) - drop (0.4) - run off (0.8)
+// D-256 (user, the original troupe): each hero's own big hit, the same total (split over the blows)
+//  Toro the boxer: jab, jab, uppercut / Relampago the wrestler: a high leap and a body slam onto the head (a small shake) /
+//  the ronin: one slash each / Doctor Niebla: thrown scalpels (throwTick)
+const STYLE = {
+  toro: { hits: [0.9, 1.05, 1.2], frames: ["jab", "jab", "atk"], end: 1.35 },
+  rel: { hits: [0.9], frames: ["atk"], end: 1.15, slam: true },
+};
+const STYLE_ONE = { hits: [0.9], frames: ["atk"], end: 1.15 };
+// rush in (0.45 s) - jump (0.4) - the blows - drop (0.4) - run off (0.8)
 function heroTick(api, c) {
-  const ev = api.ev, now = ev.clock;
+  if (c.throw) return throwTick(api, c);
+  const ev = api.ev, now = ev.clock, st = STYLE[c.base || c.id] || STYLE_ONE;
   // a tell starting while it is up there must not be hidden: it drops at once, without the hit
-  if (ev.atk && now - c.t0 > 0.45 && now - c.t0 < 0.9 && !c.hit) c.t0 = now - 1.15;
+  if (ev.atk && now - c.t0 > 0.45 && now - c.t0 < 0.9 && !c.n) c.t0 = now - st.end;
   const k = Math.max(0, now - c.t0);
   const hp = api.headPos(c.hd), sp = (c.m || 0) * 7, gx = Math.round(hp.x - c.dir * (12 + sp)), gy = api.toSy(c.y);
   const top = { x: Math.round(hp.x + c.dir * (12 - sp)), y: Math.round(hp.y + 22 - (c.m || 0) * 4) };
   if (k < 0.45) { c.ph = "in"; c.sx = lerp(c.offX, gx, k / 0.45); c.sy = gy; }
-  else if (k < 0.85) { c.ph = "air"; const u = (k - 0.45) / 0.4; c.sx = lerp(gx, top.x, u); c.sy = lerp(gy, top.y, easeOut(u)) - Math.sin(Math.PI * u) * 8; }
-  else if (k < 1.15) {
+  else if (k < 0.85) {
+    c.ph = "air"; const u = (k - 0.45) / 0.4; c.sx = lerp(gx, top.x, u);
+    if (st.slam) { const hi = top.y - 30; c.sy = u < 0.75 ? lerp(gy, hi, easeOut(u / 0.75)) : lerp(hi, top.y, ((u - 0.75) / 0.25) ** 2); } // up high, then down on it
+    else c.sy = lerp(gy, top.y, easeOut(u)) - Math.sin(Math.PI * u) * 8;
+  } else if (k < st.end) {
     c.ph = "hit"; c.sx = top.x; c.sy = top.y;
-    if (!c.hit && k >= 0.9) {
-      c.hit = true; c.hits++;
-      const dmg = HERO_HIT * (c.share || 1) * (api.atkMul ? api.atkMul() : 1);
+    while (c.n < st.hits.length && k >= st.hits[c.n]) {
+      c.n++; c.hit = true; c.hits++;
+      const dmg = HERO_HIT * (c.share || 1) / st.hits.length * (api.atkMul ? api.atkMul() : 1);
       if (api.hurt) api.hurt(c.hd, dmg);
       for (let n = 0; n < 3; n++) S.puffs.push({ x: hp.x - 4 + Math.random() * 8, y: hp.y + 6 + Math.random() * 6, t: 0 });
-      api.play("gw_hero_bighit", c.share < 1 ? 0.5 : 0.7, 1 + (c.m || 0) * 0.08); // the audio lane's big hit (the trio: three lighter ones)
-      S.heroLog.push({ id: c.id, F: +(ev.F || 0).toFixed(2), hd: c.hd, dmg: +dmg.toFixed(2), sifuOn: sifuHead() });
+      const last = c.n === st.hits.length;
+      api.play("gw_hero_bighit", c.share < 1 ? 0.5 : last ? 0.7 : 0.45, 1 + (c.m || 0) * 0.08 + (last ? 0 : 0.15)); // the jabs lighter, the uppercut full
+      if (st.slam && api.shake) api.shake(2, 0.25);
+      S.heroLog.push({ id: c.id, F: +(ev.F || 0).toFixed(2), hd: c.hd, dmg: +dmg.toFixed(2), blow: c.n, sifuOn: sifuHead() });
     }
-  } else if (k < 1.55) { c.ph = "fall"; const u = (k - 1.15) / 0.4; c.sx = lerp(top.x, gx, u); c.sy = lerp(top.y, gy, u * u); }
-  else if (k < 2.35) { c.ph = "out"; c.sx = lerp(gx, c.offX, (k - 1.55) / 0.8); c.sy = gy; }
+    c.fr = st.frames[Math.max(0, c.n - 1)];
+    if (c.n === 1 && st.hits.length === 3) c.sx += c.dir * -1; // the second jab: a small step in
+  } else if (k < st.end + 0.4) { c.ph = "fall"; const u = (k - st.end) / 0.4; c.sx = lerp(top.x, gx, u); c.sy = lerp(top.y, gy, u * u); }
+  else if (k < st.end + 1.2) { c.ph = "out"; c.sx = lerp(gx, c.offX, (k - st.end - 0.4) / 0.8); c.sy = gy; }
   else {
     c.state = "gone"; c.ph = null; c.ox = c.dir * 4.5;
     if (S.turn.on && --S.turn.crew <= 0) { S.turn.on = null; S.turn.lastEnd = now; } // the turn ends when the last of the crew is off
+  }
+}
+
+// Doctor Niebla: run in (0.45 s) to a short distance, the throw pose, three scalpels in a small fan reach the head in 0.3 s
+// (a third of the big hit each), hold, run off.
+const THROW_AT = 0.55, KNIFE_FLY = 0.3, KNIFE_GAP = 0.05;
+function throwTick(api, c) {
+  const ev = api.ev, now = ev.clock, k = Math.max(0, now - c.t0);
+  const hp = api.headPos(c.hd), gy = api.toSy(c.y), gx = Math.round(hp.x + c.dir * 46); // on his own side of the head, facing it
+  const end = THROW_AT + 2 * KNIFE_GAP + KNIFE_FLY;
+  if (k < 0.45) { c.ph = "in"; c.sx = lerp(c.offX, gx, k / 0.45); c.sy = gy; }
+  else if (k < end + 0.25) {
+    c.ph = "throw"; c.sx = gx; c.sy = gy;
+    if (k >= THROW_AT && !c.knives) c.knives = [-1, 0, 1].map((f, n) => ({ x0: gx - c.dir * 11, y0: gy - 25, t0: c.t0 + THROW_AT + n * KNIFE_GAP, f, hit: false }));
+    (c.knives || []).forEach((kn, n) => {
+      const u = (now - kn.t0) / KNIFE_FLY;
+      if (u < 0) return;
+      const tx = hp.x + kn.f * 3, ty = hp.y + 8 + kn.f * 4, v = Math.min(1, u);
+      kn.x = lerp(kn.x0, tx, v); kn.y = lerp(kn.y0, ty, v) + kn.f * 7 * Math.sin(Math.PI * v); // the fan opens, then closes on the head
+      kn.a = Math.atan2(ty - kn.y0, tx - kn.x0);
+      if (u >= 1 && !kn.hit) {
+        kn.hit = true; c.hit = true; c.n++; c.hits++;
+        const dmg = HERO_HIT * (c.share || 1) / 3 * (api.atkMul ? api.atkMul() : 1);
+        if (api.hurt) api.hurt(c.hd, dmg);
+        S.puffs.push({ x: tx, y: ty, t: 0 });
+        api.play("gw_hero_bighit", 0.45, 1.15 + n * 0.08);
+        S.heroLog.push({ id: c.id, F: +(ev.F || 0).toFixed(2), hd: c.hd, dmg: +dmg.toFixed(2), blow: n + 1, sifuOn: sifuHead() });
+      }
+    });
+  } else if (k < end + 1.05) { c.ph = "out"; c.knives = null; c.sx = lerp(gx, c.offX, (k - end - 0.25) / 0.8); c.sy = gy; }
+  else {
+    c.state = "gone"; c.ph = null; c.knives = null; c.ox = c.dir * 4.5;
+    if (S.turn.on && --S.turn.crew <= 0) { S.turn.on = null; S.turn.lastEnd = now; }
   }
 }
 
@@ -219,7 +270,8 @@ function drawIm(g, im, x, y, flip, dy = 0) {
   if (flip) { g.translate(px + w, py); g.scale(-1, 1); g.drawImage(im, 0, 0); } else g.drawImage(im, px, py);
   g.restore();
 }
-function drawSpr(g, name, x, y, flip, dy = 0) { drawIm(g, G[name] || G[name.replace(/^gw_cm_ronin[23]_/, "gw_cm_ronin_")], x, y, flip, dy); }
+const hg = (n) => G["h:" + n] || G[n]; // a hero picture: the young/heroes/ one first
+function drawSpr(g, name, x, y, flip, dy = 0) { drawIm(g, hg(name) || hg(name.replace(/^gw_cm_ronin[23]_/, "gw_cm_ronin_")), x, y, flip, dy); }
 function shadow(g, x, y, w) { g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(Math.round(x - w), Math.round(y), w * 2 + 1, 2); }
 
 // ground pieces, depth-sorted with the troupe and the carts (gwevent.js drawables)
@@ -228,6 +280,11 @@ export function drawables(api, list) {
   for (const c of S.who) {
     if (c.state === "gone") continue;
     if (c.state === "strike") { // D-258: a hero on its turn - on the ground while running in and off
+      if (c.ph === "throw") list.push({ depth: c.y, draw: (g) => { // Doctor Niebla's throw, on the ground, facing the head
+        shadow(g, c.sx, c.sy, 5);
+        const im = ev.clock - c.t0 >= THROW_AT - 0.12 ? hg("gw_cm_doc_atk") : hg("gw_cm_doc_startle");
+        drawIm(g, im || hg("gw_cm_doc_idle"), c.sx, c.sy, c.dir > 0, 0);
+      } });
       if (c.ph === "in" || c.ph === "out") list.push({ depth: c.y, draw: (g) => {
         const dy = -Math.round(Math.abs(Math.sin(ev.clock * 18)) * 2);
         shadow(g, c.sx, c.sy, 5);
@@ -283,15 +340,27 @@ export function drawTop(g, api) {
   }
   for (const c of S.who) {
     if (c.state !== "strike" || !["air", "hit", "fall"].includes(c.ph)) continue;
-    const b = c.base || c.id, im = (c.ph === "hit" && (G[`gw_cm_${c.id}_atk`] || G[`gw_cm_${b}_atk`])) || G[`gw_cm_${c.id}_startle`] || G[`gw_cm_${b}_startle`];
+    const b = c.base || c.id, im = (c.ph === "hit" && (hg(`gw_cm_${c.id}_${c.fr}`) || hg(`gw_cm_${b}_${c.fr}`) || hg(`gw_cm_${c.id}_atk`) || hg(`gw_cm_${b}_atk`))) || (c.ph === "air" && hg(`gw_cm_${b}_leap`)) || hg(`gw_cm_${c.id}_startle`) || hg(`gw_cm_${b}_startle`);
     if (!im) continue;
     g.save();
     const cx = Math.round(c.sx), cy = Math.round(c.sy - im.height / 2);
     if (c.ph === "fall") { g.translate(cx, cy); g.rotate(0.4 * c.dir); g.translate(-cx, -cy); }
     const flip = c.dir > 0; // faces the head
-    if (flip) { g.translate(Math.round(c.sx + im.width / 2), Math.round(c.sy - im.height + 2)); g.scale(-1, 1); g.drawImage(im, 0, 0); }
-    else g.drawImage(im, Math.round(c.sx - im.width / 2), Math.round(c.sy - im.height + 2));
+    const bx = c.sx + (b === "ronin" && im.width >= 40 ? -c.dir * 5.5 : 0); // the round-2 ronin slash frame grew to the right only: keep the body in place
+    if (flip) { g.translate(Math.round(bx + im.width / 2), Math.round(c.sy - im.height + 2)); g.scale(-1, 1); g.drawImage(im, 0, 0); }
+    else g.drawImage(im, Math.round(bx - im.width / 2), Math.round(c.sy - im.height + 2));
     g.restore();
+  }
+  for (const c of S.who) { // Doctor Niebla's scalpels in flight
+    if (c.state !== "strike" || !c.knives) continue;
+    const im = hg("gw_cm_doc_scalpel");
+    for (const kn of c.knives) {
+      if (kn.hit || kn.x == null || api.ev.clock < kn.t0) continue;
+      g.save(); g.translate(Math.round(kn.x), Math.round(kn.y)); g.rotate(kn.a);
+      if (im) g.drawImage(im, -Math.round(im.width / 2), -Math.round(im.height / 2));
+      else { g.fillStyle = "#e4e9ef"; g.fillRect(-3, -1, 6, 1); g.fillStyle = "#7d8794"; g.fillRect(-3, 0, 3, 1); } // a small steel line until the picture lands
+      g.restore();
+    }
   }
   for (const p of S.puffs) {
     const im = G.gw_cm_puff;

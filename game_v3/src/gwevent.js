@@ -519,7 +519,7 @@ window.__gw3 = { get ev() { return ev; } };
 // EV-CM: what the cameos may read and call (they never touch the fight)
 const cameoApi = {
   get ev() { return ev; }, play: (n, v, r) => snd(n, v, r), voiceGain: VOICE_GAIN, toSx: (x) => toSx(x), toSy: (y) => toSy(y),
-  bubble: (t, x, y, d) => bubble(t, x, y + Math.round(ev.cam), d), headPos: (i) => headPos(ev.heads[i], i),
+  shake: (a, t) => shake(a, t), bubble: (t, x, y, d) => bubble(t, x, y + Math.round(ev.cam), d), headPos: (i) => headPos(ev.heads[i], i),
   aliveHead: () => { const i = [1, 0, 2].find((j) => !ev.heads[j].down); return i == null ? null : i; },
   alive: () => [0, 1, 2].filter((j) => !ev.heads[j].down), // D-258: helpers pick a free head
   quiet: () => ev.clock > vo.until + 0.3 && ev.clock > vo.subUntil - 0.5,
