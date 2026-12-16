@@ -1288,7 +1288,7 @@ async function installApp() {
 const SHARE_LABEL = "📤 공유하기";
 const SHARE = {
   title: "재의 구원자 · Ashen Savior",
-  text: "기억을 잃고 재의 제단에서 깨어난 「나」. 픽셀 액션 RPG — 브라우저에서 바로 플레이.",
+  text: "기억을 잃고 재의 제단에서 깨어난 「나」. 결말 A·B·C로 갈리는 픽셀 액션 RPG — 영어 음성·한국어 자막, 게임패드·키보드·터치로 브라우저에서 바로", // D-249
   url: "https://bravopotatojr-star.github.io/ashen-savior/game_v3/?s=2", // D-242: the share address (the query dodges old preview caches)
 };
 const gestureNow = () => !navigator.userActivation || navigator.userActivation.isActive;
@@ -1486,10 +1486,14 @@ function initTouch() {
     if (e.pointerType !== "touch") return;
     if (e.target && e.target.closest && e.target.closest(NOT_STICK)) return;
     if ($("touch").classList.contains("hidden")) return;
+    // D-237 bug fix: the start screen / studio intro are no place for the stick - the Tap to Start press turns the intro on
+    // inside this same pointerdown, its blocker then swallowed the lift, and the stick stayed "held" (dead) for good
+    if (game.splash || (window.GamjasIntro && window.GamjasIntro.active)) return;
     if (e.clientY < innerHeight * 0.12) return; // the top strip stays free (the site's grab handle)
     if (e.clientY < innerHeight * PULL_TOP && titleOpen()) return; // D-244: on the title the top quarter is the pull-to-reload
     if (e.clientX >= innerWidth * STICK_ZONE) { sw.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), done: false }); return; }
-    if (sid != null) return;
+    // a new finger on the left side always takes the stick (a lift that never arrived - a gesture, a blocker, a lost
+    // event - can no longer leave it dead)
     sid = e.pointerId;
     const R = stick.offsetWidth / 2;
     // the ring stays on the screen; the centre is where the thumb landed (clamped by the ring)
@@ -1521,6 +1525,10 @@ function initTouch() {
   };
   addEventListener("pointerup", end);
   addEventListener("pointercancel", end);
+  // leaving the page (app switch, notification shade) mid-hold: let the stick go so the hero does not keep walking
+  const letGo = () => { if (sid != null) end({ pointerId: sid, type: "pointercancel" }); sw.clear(); };
+  addEventListener("blur", letGo);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) letGo(); });
   // D-237 ②: the attack button. In the plain game a tap (< 0.3 s) is the light blow, a hold (>= 0.3 s) the heavy one
   // (on release, with a ring filling while held). In menus, dialogue and the gw fight it acts at once, as before.
   const atk = $("tattack"), ring = $("tcharge");
