@@ -30,7 +30,8 @@ const SNDS = [
     "gw_crowd_cheer", "gw_reward_sting", "cheol_swallow", "summon_circle", "summon_pop", "gw_fire_inhale", "gw_firebreath_start",
     "gw_firebreath_roar", "gw_sizzle", "gw_fireball_launch", "gw_pod_launch", "gw_cm_impact", "gw_hero_bighit"].map((n) => ["sfx", n]),
   ...["gw_hero_shout", "gw_hero_shout_alt", ...SOOT.FILES, "gw_sm_eolssigu", "gw_sm_scream_a", "gw_sm_scream_b", "gw_sj_fire_a", "gw_sj_fire_b",
-    "gw_cm_toro", "gw_cm_rel", "gw_cm_ronin", "gw_cm_doc", "gw_cm_toro_atk", "gw_cm_rel_atk", "gw_cm_ronin_atk", "gw_cm_doc_atk"].map((n) => ["voice", n]),
+    "gw_cm_toro_atk", "gw_cm_rel_atk", "gw_cm_ronin_atk", "gw_cm_ronin_atk2", "gw_cm_ronin_atk3", "gw_cm_doc_atk", // D-262: their own languages
+    ...["toro", "rel", "ronin", "doc"].flatMap((h) => [`gw_cm_${h}_flee`, `gw_cm_${h}_back`])].map((n) => ["voice", n]),
   ...["gw_cm_sifu_kiai", "gw_cm_sifu_hah", "gw_cm_sifu_hit1", "gw_cm_sifu_hit2", "gw_cm_sifu_hit3", "gw_cm_sifu_nose"].map((n) => ["voice/young", n]), // D-254/D-255: the young Sifu's shouts // Soot (EV-SA), people (EV-WA), cameos (EV-CM)
 ];
 const IM = {}, BUF = {};

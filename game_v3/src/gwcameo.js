@@ -36,13 +36,13 @@ const pic = (...names) => { for (const n of names) { const im = G["y:" + n] || G
 
 // room tiles: beside the troupe semicircle (troupe x 3.4-6.6, y 6.05-6.45; carts at y 7.65), Sifu in front on the left
 const CAST = [
-  { id: "toro", x: 2.45, y: 6.25, dir: -1, shout: 0.5, say: "워! 안 돼! 안 돼, 안 돼!", file: "gw_cm_toro", run: 4.0, join: 2, atkSay: "비켜라! 소 나가신다!" },
-  { id: "rel", x: 1.95, y: 6.85, dir: -1, shout: 1.1, say: "도망쳐! 다들 도망쳐!", file: "gw_cm_rel", run: 5.0, join: 3, atkSay: "번개 돌진!" },
-  { id: "ronin", x: 7.55, y: 6.25, dir: 1, shout: 1.4, say: "내 싸움 아니다. 실례!", file: "gw_cm_ronin", run: 2.6, calm: true, join: 4, atkSay: "한 칼이면 족하다." },
+  { id: "toro", x: 2.45, y: 6.25, dir: -1, shout: 0.5, say: "숨차다! 먼저 가라!", file: "gw_cm_toro_flee", back: "gw_cm_toro_back", backSay: "열 세기 전에 돌아왔다!", run: 4.0, join: 2, atkSay: "토로 러시!" },
+  { id: "rel", x: 1.95, y: 6.85, dir: -1, shout: 1.1, say: "렐람파고, 퇴장합니다!", file: "gw_cm_rel_flee", back: "gw_cm_rel_back", backSay: "렐람파고가 돌아왔다!", run: 5.0, join: 3, atkSay: "번개 파워밤!" },
+  { id: "ronin", x: 7.55, y: 6.25, dir: 1, shout: 1.4, say: "길은 여기서 갈린다.", file: "gw_cm_ronin_flee", back: "gw_cm_ronin_back", backSay: "…돌아왔다.", backVol: 1.3, run: 2.6, calm: true, join: 4, atkSay: "삼연거합!", atkAlt: [["gw_cm_ronin_atk", "삼연거합!", 0.8], ["gw_cm_ronin_atk2", "일도양단!", 0.8], ["gw_cm_ronin_atk3", "각오해라!", 1.0]] },
   // D-258 (user 「로닌은 3인 1조」): two more ronin stand with him, flee and come back with him, and share his one turn
   { id: "ronin2", base: "ronin", lead: "ronin", m: 1, x: 7.95, y: 6.5, dir: 1, shout: 1.5, run: 2.7, calm: true, join: 4 },
   { id: "ronin3", base: "ronin", lead: "ronin", m: 2, x: 7.25, y: 5.95, dir: 1, shout: 1.6, run: 2.5, calm: true, join: 4 },
-  { id: "doc", x: 8.05, y: 6.85, dir: 1, shout: 0.8, say: "흥미롭군! 그리고, 싫어!", file: "gw_cm_doc", run: 3.8, zig: true, join: 5, atkSay: "메스 세 자루, 받아라!", throw: true },
+  { id: "doc", x: 8.05, y: 6.85, dir: 1, shout: 0.8, say: "안개와 함께 실례하지.", file: "gw_cm_doc_flee", back: "gw_cm_doc_back", backSay: "의사가 다시 왕진 왔네.", run: 3.8, zig: true, join: 5, atkSay: "진홍의 수술!", throw: true },
 ];
 const SIFU = { x: 2.75, y: 7.15 };
 // D-252 (user): Sifu helps and grows with the tier - leaps every 22/20/17/15/12/10 s, his four blows hurt (2 each x the
@@ -56,12 +56,14 @@ const stunFor = (t) => 1.5 + 0.3 * (Math.max(1, Math.min(6, t)) - 1);
 const HERO_HIT = 10, HERO_EVERY = 24, HERO_GAP = 3, HERO_FIRST = 12;
 
 const S = { who: [], sifu: null, puffs: [] };
+let fleeN = 0;
 window.__cameo = S; // console testing
 
 export function reset() {
   S.who = CAST.map((c, i) => ({ ...c, state: "idle", t0: 0, ox: 0, said: false, last: -99 + i, hits: 0 }));
   S.sifu = { state: "idle", t0: 0, last: -99, sx: 0, sy: 0, n: 0 };
-  S.puffs = []; S.cheerT = null; S.dealt = 0; S.log = []; S.heroLog = []; S.turnLog = []; S.turn = { on: null, lastEnd: -99 };
+  S.puffs = []; S.cheerT = null; S.dealt = 0; S.log = []; S.heroLog = []; S.turnLog = []; S.turn = { on: null, lastEnd: -99 }; S.voiceUntil = 0; S.voiceLog = [];
+  const fl = CAST.filter((c) => c.file); S.fleeVoice = fl[(fleeN++) % fl.length].id;
 }
 reset();
 
@@ -73,7 +75,7 @@ export function tick(api, dt) {
   if (ev.phase === "fight" && !ev.pre) for (const c of S.who) {
     if (c.state === "idle" && F >= c.shout - 0.4) { c.state = "startle"; c.t0 = now; }
     if (c.state === "startle" && !c.said && F >= c.shout) {
-      c.said = true; if (c.file) api.play(c.file, 0.6 * api.voiceGain, 1);
+      c.said = true; if (c.file && c.id === S.fleeVoice) heroVoice(api, c.file, 0.6 * api.voiceGain); // one flee line a fight, in turn fight by fight (the others: bubbles)
       if (c.say) api.bubble(c.say, api.toSx(c.x + c.ox), api.toSy(c.y) - 40, 1.8);
     }
     if (c.state === "startle" && now - c.t0 > 0.75) { c.state = "run"; c.t0 = now; }
@@ -85,6 +87,7 @@ export function tick(api, dt) {
       if (Math.abs(c.ox) > 4) c.state = "gone";
     }
     if (c.state === "back") {
+      if (c.sayBack && now - c.t0 > 0.6) { c.sayBack = false; heroVoice(api, c.back, Math.min(1, 0.6 * (c.backVol || 1) * api.voiceGain)); api.bubble(c.backSay, api.toSx(c.x + c.ox), api.toSy(c.y) - 40, 2.2); }
       const k = clamp((now - c.t0) / 2, 0, 1);
       c.ox = c.dir * (1 - k) * 4;
       if (k >= 1) { c.state = "idle"; c.ox = 0; }
@@ -97,8 +100,26 @@ export function tick(api, dt) {
   S.puffs = S.puffs.filter((p) => p.t < 0.35);
 }
 
+// D-262 (council D-270 advice): one hero voice at a time - a flee/back line is skipped (the bubble stays) while another hero
+// voice is still playing; a turn shout always plays (turns are >= 3 s apart) and holds the line for its length
+const VOICE_LEN = { gw_cm_toro_atk: 1.04, gw_cm_toro_flee: 2.16, gw_cm_toro_back: 1.66, gw_cm_rel_atk: 1.61, gw_cm_rel_flee: 3.19, gw_cm_rel_back: 1.99,
+  gw_cm_doc_atk: 2.23, gw_cm_doc_flee: 2.47, gw_cm_doc_back: 3.41, gw_cm_ronin_atk: 1.59, gw_cm_ronin_atk2: 3.11, gw_cm_ronin_atk3: 1.13,
+  gw_cm_ronin_flee: 1.76, gw_cm_ronin_back: 1.08 };
+function heroVoice(api, name, vol, always) {
+  const now = api.ev.clock;
+  if (!always && now < (S.voiceUntil || 0)) { (S.voiceLog = S.voiceLog || []).push({ name, skipped: true, t: +now.toFixed(2) }); return; }
+  api.play(name, vol, 1);
+  S.voiceUntil = Math.max(S.voiceUntil || 0, now + (VOICE_LEN[name] || 2));
+  (S.voiceLog = S.voiceLog || []).push({ name, t: +now.toFixed(2) });
+}
+
 // W10.5: back with the troupe; W13 cheer
-export function comeBack(ev) { for (const c of S.who) if (c.state !== "idle") { c.state = "back"; c.t0 = ev.clock; c.said = false; } S.turn.on = null; }
+export function comeBack(ev) {
+  for (const c of S.who) if (c.state !== "idle") { c.state = "back"; c.t0 = ev.clock; c.said = false; c.sayBack = false; }
+  S.turn.on = null;
+  const back = S.who.filter((c) => c.state === "back" && c.back); // D-262: one of them says his back line, in turn win by win
+  if (back.length) back[(S.backN = (S.backN || 0) + 1) % back.length].sayBack = true;
+}
 export function cheer(ev) { S.cheerT = ev.clock; }
 
 // a head for a newcomer: alive, not the one another helper is on, nearest the side it comes from
@@ -132,8 +153,10 @@ function heroTurns(api) {
   crew.forEach((c, j) => { c.state = "strike"; c.t0 = now + j * 0.12; c.last = now; c.hd = hd; c.hit = false; c.n = 0; c.fr = null; c.knives = null; c.offX = off + c.dir * j * 10; c.share = 1 / crew.length; c.m = j; });
   S.turn.on = pick; S.turn.crew = crew.length;
   (S.turnLog = S.turnLog || []).push({ id: pick.id, crew: crew.length, F: +F.toFixed(2), hd, gapAfterLast: +(now - S.turn.lastEnd).toFixed(2) });
-  api.bubble(pick.atkSay, api.toSx(pick.x), api.toSy(pick.y) - 40, 1.6);
-  api.play(`gw_cm_${pick.id}_atk`, (pick.id === "ronin" ? 0.8 : 0.6) * api.voiceGain, 1); // the hero's shout (audio lane; the calm ronin +2.5 dB)
+  pick.turns = (pick.turns || 0) + 1;
+  const alt = pick.atkAlt && pick.atkAlt[(pick.turns - 1) % pick.atkAlt.length]; // the ronin: 三連居合, 一刀両断, 覚悟, in turn
+  api.bubble(alt ? alt[1] : pick.atkSay, api.toSx(pick.x), api.toSy(pick.y) - 40, 1.6);
+  heroVoice(api, alt ? alt[0] : `gw_cm_${pick.id}_atk`, Math.min(1, (alt ? alt[2] : 0.6) * api.voiceGain), true); // D-262: the hero's own-language shout (the calm ronin louder; his atk3 a further +2.5 dB)
 }
 // D-256 (user, the original troupe): each hero's own big hit, the same total (split over the blows)
 //  Toro the boxer: jab, jab, uppercut / Relampago the wrestler: a high leap and a body slam onto the head (a small shake) /
