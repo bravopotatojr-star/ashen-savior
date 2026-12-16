@@ -344,7 +344,7 @@ const DEF = {
   cultist: { sprite: "cultist", hp: 6, r: 0.24, speed: 2.2, ai: "melee", dmg: 1, wind: 0.36, reach: 1.1, cd: 0.8, exp: 6, mass: 1 },
   dog: { sprite: "dog", hp: 3, r: 0.22, speed: 3.0, ai: "dog", dmg: 1, exp: 2, mass: 0.7, side: true },
   xbow: { sprite: "xbow", hp: 3, r: 0.24, speed: 1.6, ai: "xbow", dmg: 1, exp: 4, mass: 1 },
-  gateknight: { sprite: "gateknight", hp: 16, r: 0.34, speed: 1.1, ai: "knight", dmg: 2, exp: 0, mass: 4, boss: true },
+  gateknight: { sprite: "gateknight", hp: 16, r: 0.34, speed: 1.1, ai: "knight", dmg: 2, exp: 10, mass: 4, boss: true },
   bear: { sprite: "bear", hp: 26, r: 0.45, speed: 2.2, ai: "bear", dmg: 2, exp: 8, mass: 5, boss: true, side: true },
   // the legendary white wolf behind the charcoal burners' hut: the bear's moves, twice the bear
   wolf: { sprite: "wolf", hp: 52, r: 0.48, speed: 3.4, ai: "bear", dmg: 2, exp: 20, mass: 5, boss: true, side: true, dmgMul: 1.7, chargeSpd: 9.5, cdMul: 0.65 },
@@ -352,9 +352,9 @@ const DEF = {
   axechief: { sprite: "axechief", hp: 18, r: 0.32, speed: 1.75, ai: "axe", dmg: 2, exp: 12, mass: 3, boss: true },
   // cult spearmen: long reach, a lunging thrust
   spearman: { sprite: "spearman", hp: 6, r: 0.24, speed: 1.8, ai: "spear", dmg: 1, wind: 0.55, reach: 2.1, cd: 1.3, exp: 5, mass: 1 },
-  leader: { sprite: "messenger", hp: 18, r: 0.25, speed: 1.4, ai: "leader", dmg: 1, exp: 0, mass: 2, boss: true },
+  leader: { sprite: "messenger", hp: 18, r: 0.25, speed: 1.4, ai: "leader", dmg: 1, exp: 12, mass: 2, boss: true },
   // the crypt witch (dungeon 3): illusory copies of herself, skeletons raised from the floor, curse bolts and bone spikes
-  witch: { sprite: "witch", hp: 46, r: 0.28, speed: 1.7, ai: "witch", dmg: 1, exp: 0, mass: 2, boss: true, glow: 36 },
+  witch: { sprite: "witch", hp: 46, r: 0.28, speed: 1.7, ai: "witch", dmg: 1, exp: 25, mass: 2, boss: true, glow: 36 },
   witchclone: { sprite: "witch", hp: 1, r: 0.28, speed: 1.7, ai: "witchclone", dmg: 1, exp: 0, mass: 2, noShadow: true, glow: 36 },
   skeleton: { sprite: "skeleton", hp: 5, r: 0.24, speed: 1.75, ai: "melee", dmg: 1, wind: 0.45, reach: 1.1, cd: 1.0, exp: 1, mass: 1 },
 };

@@ -1,7 +1,7 @@
 // EV-CM (V3): test_02 cameos at the Gwanghwamun plaza - port of V1 gwcameo.js (D-132/D-133/D-135) to the V3 top-down room.
 // El Toro and El Relampago watch on the left of the troupe, Ronin and Doctor Niebla on the right; they bolt off the sides when the
 // fight starts (F0.1-1.4). Sifu stays in the front row, arms folded, and in the fight now and then leaps up to a head for a light
-// punch-kick-punch-kick (no damage, no effect on the fight, D-45), lands in stance and flicks his nose. All come back at W10.5.
+// punch-kick-punch-kick (D-252: now it hurts and the last blow stuns, see below; was no damage, D-133), lands in stance and flicks his nose. All come back at W10.5.
 // gwevent.js owns the timeline and hands in what it knows (api); this file only moves and draws them. Pixels are whole (V3).
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,7 +30,12 @@ const CAST = [
   { id: "doc", x: 8.05, y: 6.85, dir: 1, shout: 0.8, say: "흥미롭군! 그리고, 싫어!", file: "gw_cm_doc", run: 3.8, zig: true },
 ];
 const SIFU = { x: 2.75, y: 7.15 };
-const LEAP_EVERY = 22, LEAP_FIRST = 9;
+// D-252 (user): Sifu helps and grows with the tier - leaps every 22/20/17/15/12/10 s, his four blows hurt (2 each x the
+// tier multiplier 1.1^(tier-1): 8 a combo at tier 1, about 12.9 at tier 6), and the last one stuns that head 1.5 s at tier 1
+// up to 3.0 s at tier 6 (the shared stun rules: no stun on a stunned or immune head, so no chain-lock)
+const LEAP_BY_TIER = [22, 20, 17, 15, 12, 10], LEAP_FIRST = 9, SIFU_HIT = 2;
+const leapEvery = (t) => LEAP_BY_TIER[Math.max(1, Math.min(6, t)) - 1];
+const stunFor = (t) => 1.5 + 0.3 * (Math.max(1, Math.min(6, t)) - 1);
 
 const S = { who: [], sifu: null, puffs: [] };
 window.__cameo = S; // console testing
@@ -38,7 +43,7 @@ window.__cameo = S; // console testing
 export function reset() {
   S.who = CAST.map((c) => ({ ...c, state: "idle", t0: 0, ox: 0, said: false }));
   S.sifu = { state: "idle", t0: 0, last: -99, sx: 0, sy: 0, n: 0 };
-  S.puffs = []; S.cheerT = null;
+  S.puffs = []; S.cheerT = null; S.dealt = 0; S.log = [];
 }
 reset();
 
@@ -82,7 +87,7 @@ function sifuTick(api) {
   const F = ev.F || 0;
   if (s.state === "idle") {
     // a leap only into a quiet moment: no attack on its way, Soot not talking (his shouts would step on her lines)
-    if (F > LEAP_FIRST && now - s.last > LEAP_EVERY && !ev.atk && api.quiet()) {
+    if (F > LEAP_FIRST && now - s.last > leapEvery(api.tier ? api.tier() : 1) && !ev.atk && api.quiet()) {
       const i = api.aliveHead();
       if (i != null) { s.state = "go"; s.t0 = now; s.hd = i; s.n = 0; s.last = now; }
     }
@@ -108,7 +113,11 @@ function sifuTick(api) {
       s.n++;
       S.puffs.push({ x: hp.x - 3 + Math.random() * 5, y: hp.y + 8 + Math.random() * 5, t: 0 });
       api.play("gw_cm_impact", 0.22, 1.2 + Math.random() * 0.1); // light knuckles, not a missile
-      if (s.n === 4) { api.play("gw_cm_sifu_hah", 0.6 * api.voiceGain, 1); api.bubble("핫!", top.x, top.y - 32, 0.9); }
+      if (api.hurt) { api.hurt(s.hd, SIFU_HIT * api.atkMul()); S.dealt = (S.dealt || 0) + SIFU_HIT * api.atkMul(); }
+      if (s.n === 4) {
+        api.play("gw_cm_sifu_hah", 0.6 * api.voiceGain, 1); api.bubble("핫!", top.x, top.y - 32, 0.9);
+        if (api.stun) { const ok = api.stun(s.hd, stunFor(api.tier())); (S.log = S.log || []).push({ F: +(ev.F || 0).toFixed(2), hd: s.hd, tier: api.tier(), stun: ok }); if (api.cheer) api.cheer(); }
+      }
     }
   } else if (k < 2.1) {
     s.state = "fall"; const u = (k - 1.65) / 0.45;

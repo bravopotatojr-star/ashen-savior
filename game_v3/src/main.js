@@ -153,6 +153,20 @@ game.gainExp = (n) => {
     setTimeout(() => sfx("levelup", 0.8), 250);
   }
 };
+// D-253: a "+N EXP" popup that rises and fades (boss kills at the foe, the plaza win at a screen point); drawn over every HUD
+game.pops = [];
+game.popExp = (n, at) => { if (n > 0) game.pops.push({ s: "+" + n + " EXP", at, t0: game.time }); };
+function drawPops(g) {
+  if (!game.pops.length) return;
+  game.pops = game.pops.filter((p) => game.time - p.t0 < 1.8);
+  for (const p of game.pops) {
+    const k = (game.time - p.t0) / 1.8;
+    const s = p.at.sx != null ? { x: p.at.sx, y: p.at.sy } : toScreen(p.at.x, p.at.y - 0.9);
+    const w = p.s.length * 8, x = Math.round(s.x - w / 2), y = Math.round(s.y - 14 * Math.min(1, k * 2));
+    g.save(); g.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3; g.translate(x, y); g.scale(2, 2);
+    pixelText(g, 0, 0, p.s, "#ffd27a"); g.restore();
+  }
+}
 game.hurtPlayer = (dmg, src) => {
   const p = game.player, st = game.state;
   // trap arrows (pierce) still hit a rolling hero: only the hurt grace protects from them
@@ -181,14 +195,20 @@ game.enemyDown = (e) => {
     sfx("die", 0.7, 0.55); sfx("clang", 0.35, 0.4);
     M.burst(e.x, e.y, 22, true);
   } else M.burst(e.x, e.y, 10);
-  if (C.onEnemyDown(game, e)) return;
+  // D-253: a boss pays its EXP the moment it falls, kneeling ones too (they used to give none); the bear pays its own 8 in content.js
+  if (e.boss) {
+    const handled = C.onEnemyDown(game, e);
+    if (!e.expGiven && e.exp && e.type !== "bear") { e.expGiven = true; game.gainExp(e.exp); }
+    if (e.exp) game.popExp(e.exp, e);
+    if (handled) return;
+  } else if (C.onEnemyDown(game, e)) return;
   e.state = "dying"; e.t = 0;
   A.fallSfx(e, 0.8); // AU-3 (lane 2): beasts / people / skeletons fall with their own sound
   game.hitstop(0.12);
   game.shake(3, 0.2);
   if (e.kb) { e.kb.x *= 2; e.kb.y *= 2; }
   A.killArrows(game, e.x, e.y, 4);
-  game.gainExp(e.exp);
+  if (!e.expGiven) game.gainExp(e.exp);
 };
 game.finishCultist = (e) => {
   M.burst(e.x, e.y, 16, true);
@@ -1151,6 +1171,7 @@ function render() {
   if (dk > 0) { g.fillStyle = `rgba(140,16,12,${0.4 * Math.max(0, 1 - dk * 2.5)})`; g.fillRect(0, 0, W, H); }
   drawLetterbox(g);
   GW.drawTop(g, game); // gw event: transformation, fight HUD, subtitles
+  drawPops(g); // D-253
   CM.drawScreen(g, game); // the first-summon line
   if (game.wfDur && !game.cg) {
     const k = 1 - (game.time - game.wfT) / game.wfDur;
@@ -1195,6 +1216,7 @@ async function pauseMenu() {
 async function newGame() {
   const meta = loadMeta();
   game.state = freshState(null, meta.loops || 0);
+  GW.resetRetry(); // D-252: the Gwanghwamun help tier starts over only with a new game
   game.player = A.makePlayer(5.0, 6.7);
   game.room = null;
   game.mode = "play";

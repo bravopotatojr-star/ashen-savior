@@ -268,7 +268,7 @@ const isWarn = (n) => SOOT.LINES[n] && SOOT.LINES[n][5] === "warn";
 // D-72: a subtitle stays for the longest of audio + 0.9 s, the Korean at 7 characters a second, the English at 15, and 2.5 s; last 0.4 s fades
 const SUB_HOLD = 0.9, SUB_KO_CPS = 7, SUB_EN_CPS = 15, SUB_MIN = 2.5, SUB_FADE = 0.4;
 function subHold(ko, en, dur) { return Math.max(dur + SUB_HOLD, ko.length / SUB_KO_CPS, en.length / SUB_EN_CPS, SUB_MIN); }
-function sootAttempt() { return ev.pre || !ev.attempt ? gwAttempt() : ev.attempt; }
+function sootAttempt() { return voiceTier(ev.pre || !ev.attempt ? gwAttempt() : ev.attempt); } // D-252: tier 6 speaks as 5
 const isMustLike = (n) => SOOT.MUST.has(n) || SOOT.HEADLINE.has(n) || n === 12 || n === 78;
 // SD-16 / quality_bar 247: every line asked for and not played is logged with its fate (queued / dropped)
 function ai(n, o = {}) {
@@ -496,17 +496,21 @@ const VOLLEYS = [12, 27, 42, 57, 72, 87, 102, 117, 132, 147]; // D-48: the longe
 const HEAD_HP = 380, ENERGY_K = 0.7; // D-146 (user): head HP 5 % lower (was 400)
 const CHARGE_CD = 6; // D-76: seconds between charged beams (DESIGN_ADD 15)
 const FLOOR_T = 43, END_T = 140; // D-48: energy floor and forced-end times for the 400 HP fight (were F50 / F110)
-// D-45 2-3 (user): from the second try on, Cheolhwa hits 10% harder per try (stacked), cycling every five tries
-// (1.00, 1.10, 1.21, 1.33, 1.46, then 1.00 again). Counter in its own key (not the save, D-06): +1 when a fight
-// starts, reset to 0 on victory, so a loss, an energy-out or leaving mid-fight all count as a failed try.
-const RETRY_KEY = "ashen-gw-retry";
+// D-45 2-3 -> D-252 (user): the help tier. Cheolhwa hits 10% harder per tier, stacked: x1.1^(tier-1), tiers 1..6
+// (1.00 ... 1.61). Counter in its own key (not the save, D-06): +1 when a fight starts, it stops at tier 6 and stays
+// there through wins, retries and reloads; only a new game (main.js newGame -> resetRetry) puts it back to tier 1.
+// Stored value: 0..5 = fights started (tier = value + 1); 6 = tier 6 and its one-time "auto-targeting on" line said.
+const RETRY_KEY = "ashen-gw-retry", TIER_MAX = 6;
 // (pre-final cleanup: the __gwRetry.set test override removed; __gwRetry is read-only)
 function retryCount() { try { return Math.max(0, parseInt(localStorage.getItem(RETRY_KEY) || "0", 10) || 0); } catch { return 0; } }
 function setRetryCount(n) { try { localStorage.setItem(RETRY_KEY, String(n)); } catch { /* private mode */ } }
-function gwAttempt() { return (retryCount() % 5) + 1; }
+function gwAttempt() { return Math.min(TIER_MAX, retryCount() + 1); }
 function atkMulFor(a) { return Math.pow(1.1, a - 1); }
-function retryOnFightStart() { const a = gwAttempt(); setRetryCount(retryCount() + 1); return a; }
-function retryOnWin() { setRetryCount(0); }
+// returns the tier of the fight that starts now; ev.autoFirst = this is the first fight ever at tier 6
+function retryOnFightStart() { const c = retryCount(), a = gwAttempt(); ev.autoFirst = a === TIER_MAX && c < TIER_MAX; setRetryCount(Math.min(TIER_MAX, c + 1)); return a; }
+function retryOnWin() { /* D-252: a victory no longer starts the count over */ }
+export function resetRetry() { try { localStorage.removeItem(RETRY_KEY); } catch { /* private mode */ } } // D-252: a new game only
+const voiceTier = (a) => Math.min(5, a); // Soot's per-attempt moods and lines exist for 1..5; tier 6 keeps the fifth
 window.__gwRetry = { get: gwAttempt, count: retryCount }; // read-only (final review evidence)
 window.__gw3 = { get ev() { return ev; } };
 // EV-CM: what the cameos may read and call (they never touch the fight)
@@ -515,14 +519,18 @@ const cameoApi = {
   bubble: (t, x, y, d) => bubble(t, x, y + Math.round(ev.cam), d), headPos: (i) => headPos(ev.heads[i], i),
   aliveHead: () => { const i = [1, 0, 2].find((j) => !ev.heads[j].down); return i == null ? null : i; },
   quiet: () => ev.clock > vo.until + 0.3 && ev.clock > vo.subUntil - 0.5,
+  // D-252: Sifu helps - the tier, his blows (through hurtHead, x the tier multiplier) and the stun on his last blow (shared rules)
+  tier: () => ev.attempt || 1, atkMul: () => ev.atkMul || 1,
+  hurt: (i, dmg) => hurtHead(i, dmg, "sifu"), stun: (i, dur) => stunHead(i, dur),
+  cheer: () => { if (Math.random() < 0.4) ai(Math.random() < 0.5 ? 91 : 92); },
 }; // test hook (WP-90): read the running event state
 // D-45-2 (user): a head hit by a singijeon volley is stunned. Council numbers (D-49): 2.5 s, the big head 2.0 s;
 // no stacking while stunned, then STUN_IMMUNE s of immunity so volleys every 15 s can never chain into a lock.
 const STUN = 2.5, STUN_BIG = 2.0, STUN_IMMUNE = 4.0;
-function stunHead(i) {
+function stunHead(i, dur) { // dur: D-252 Sifu's own stun length (the volleys keep STUN / STUN_BIG)
   const hd = ev.heads[i];
   if (hd.down || hd.stun > 0 || (hd.stunImm && ev.clock < hd.stunImm)) return false;
-  hd.stun = hd.mul < 1 ? STUN_BIG : STUN;
+  hd.stun = dur != null ? dur * (hd.mul < 1 ? STUN_BIG / STUN : 1) : hd.mul < 1 ? STUN_BIG : STUN;
   const a = ev.atk;
   if (a && ((a.type === "breath" && a.i === i) || (a.type === "ash" && i === 1))) { hd.wantTilt = 0; ev.atk = null; } // its own attack stops at once
   // stun read: a dull knock and a low daze groan (placeholder until the audio lane makes gw_stun)
@@ -538,9 +546,13 @@ const easeIO = (k) => { k = clamp(k, 0, 1); return k < 0.5 ? 4 * k * k * k : 1 -
 function beginWin(game, lastI) {
   if (ev.phase !== "fight") return;
   const st = game.state.flags;
-  ev.winAttempt = ev.attempt || gwAttempt();
+  ev.winAttempt = voiceTier(ev.attempt || gwAttempt()); // D-252: the win line files are 1..5
   ev.bestTime = ev.F; ev.won = true; ev.firstWin = !st.gwVictory;
-  retryOnWin(); // D-45 2-3: a victory starts the count over
+  retryOnWin();
+  // D-253 (user): the win pays EXP at once - +30 the first time (flag in the save's flags, so a new game starts over), +10 after.
+  // The win scene hides the LV / EXP HUD (ownsHud); the level is already up when it comes back.
+  const expN = st.gwExpFirst ? 10 : 30; st.gwExpFirst = true;
+  game.gainExp(expN); game.popExp(expN, { sx: 160, sy: 70 }); ev.expGiven = expN;
   setPhase("win");
   ev.lastHead = lastI ?? 1; ev.wPrev = -1; ev.skipHold = 0;
   ev.fEndClock = ev.clock; vq.length = 0; for (const k in dropAt) delete dropAt[k];
@@ -1214,11 +1226,13 @@ function tickFight(game, dt) {
   // ---- missiles ----
   if ((wasPressed("interact") || wasPressed("heavy")) && h.missileCd <= 0) { // D-214: Y is now "heavy" on the pad; in the event X/Y both still fire missiles
     h.lastAtk = ev.F;
-    h.missileCd = 6; drain(4);
-    for (let i = 0; i < 4; i++) h.mQueue.push(ev.F + i * 0.1);
-    h.salvo = { hit: 0, gone: 0 };
-    if (BUF.gw_pod_launch) snd("gw_pod_launch", 0.6); // AU-MS: the four-missile pod (0.11 s apart, matches the 0.1 s launches)
+    drain(4); fireSalvo(h, null);
     if (!vo.said[9]) ai(9);
+  } else if (ev.attempt === TIER_MAX && !ev.pre && h.missileCd <= 0 && alive().length) { // D-252 ②: tier 6 fires by itself on cooldown at the nearest live head
+    const b = heroBody(h); let best = null, bd = 1e9;
+    for (const i of alive()) { const q = headPos(ev.heads[i], i), d = Math.hypot(q.x - b.x, q.y - b.y); if (d < bd) { bd = d; best = i; } }
+    fireSalvo(h, best); ev.autoShots = (ev.autoShots || 0) + 1; // no energy cost: the help tier pays for its own salvo
+    if (ev.autoFirst && !ev.autoSaid) { ev.autoSaid = true; ai(90); } // once, the first fight ever at tier 6
   }
   while (h.mQueue.length && ev.F >= h.mQueue[0]) { h.mQueue.shift(); launchMissile(h, h.mQueue.length); }
   if (ev.F - h.lastAtk > 2.5 && (ev.F - (ev.cd12 ?? -99)) > 15 && ev.F > 8) { const idle = vo.said[12] >= 1 && BUF.gw_ai_78 && (vo.said[78] || 0) < 2 ? 78 : 12; if ((vo.n === 12 || vo.n === 78) && ev.clock < vo.until) ev.cd12 = ev.F; else if (ai(idle)) ev.cd12 = ev.F; } // D-77: was 6 s idle, 20 s apart; the 15 s count starts when the line is actually said (a busy voice queues it)
@@ -1288,11 +1302,18 @@ function beamHit() {
   b.push(c);
   if (b.length >= 12) { ev.beamHits = []; if (!vo.said[29]) ai(29); else if (!vo.said[30]) ai(30); }
 }
+// four missiles 0.1 s apart; ti = one head for all four (the tier-6 auto salvo) or null (spread over the live heads, as before)
+function fireSalvo(h, ti) {
+  h.missileCd = 6;
+  for (let i = 0; i < 4; i++) h.mQueue.push(ev.F + i * 0.1);
+  h.salvo = { hit: 0, gone: 0, ti, auto: ti != null };
+  if (BUF.gw_pod_launch) snd("gw_pod_launch", 0.6); // AU-MS: the four-missile pod (0.11 s apart, matches the 0.1 s launches)
+}
 function launchMissile(h, k) {
   const b = heroBody(h);
   const list = alive();
   if (!BUF.gw_pod_launch) snd("gw_missile", 0.5, rnd(0.95, 1.05));
-  ev.missiles.push({ x: b.x - h.face * 4, y: b.y - 8, vx: (k % 2 ? -1 : 1) * rnd(30, 60), vy: -rnd(90, 120), t: 0, ti: list.length ? list[k % list.length] : null, salvo: h.salvo });
+  ev.missiles.push({ x: b.x - h.face * 4, y: b.y - 8, vx: (k % 2 ? -1 : 1) * rnd(30, 60), vy: -rnd(90, 120), t: 0, ti: h.salvo && h.salvo.ti != null && !ev.heads[h.salvo.ti].down ? h.salvo.ti : list.length ? list[k % list.length] : null, salvo: h.salvo });
 }
 function hurtHead(i, dmg, src) {
   const hd = ev.heads[i];
@@ -2167,6 +2188,10 @@ function drawHud(g) {
   }
   if (h && !rdy) { g.fillStyle = "#8c806a"; g.fillRect(288, 218, Math.round(24 * (1 - h.missileCd / 6)), 1); }
   if (h) { const cr = !(h.chargeCd > 0); g.fillStyle = cr ? "#fff0b0" : "#3a3430"; g.fillRect(310, 196, 7, 6); g.fillStyle = cr ? "#ff8a2a" : "#2a2420"; g.fillRect(310, 202, 7, 2); if (!cr) { g.fillStyle = "#8c806a"; g.fillRect(310, 205, Math.round(7 * (1 - h.chargeCd / CHARGE_CD)), 1); } } // D-76 ①: charged-beam pip beside the missile pips, dark while it recharges
+  if (ev.attempt === TIER_MAX && ev.phase === "fight" && !ev.pre) { // D-252 ②: the tier-6 auto missiles, top of the right panel
+    g.fillStyle = "#2a1c14"; g.fillRect(282, 6, 36, 12); g.fillStyle = "#ff8a2a"; g.fillRect(282, 6, 36, 1); g.fillRect(282, 17, 36, 1);
+    g.save(); g.font = "bold 7px sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#ffd9a0"; g.fillText("🚀 자동", 300, 15); g.restore();
+  }
   // left: the three heads
   ev.heads.forEach((hd, i) => {
     const y = 20 + i * 52, im = IM.gw_monster;

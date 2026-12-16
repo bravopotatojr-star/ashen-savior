@@ -80,10 +80,14 @@ export const LINES = {
   76: ["A hundred seconds and still alive. Someone write that down.", "100초째 생존. 누가 좀 적어 둬.", 2, 0, 1],
   77: ["Charging. Again. Don't wiggle.", "충전. 또. 꼼지락대지 마.", 2, 20, 0],
   78: ["Battery drains whether you shoot or not. So shoot.", "배터리는 쏘든 말든 닳아. 그러니 쏴.", 2, 15, 2], // D-109 6: from the second idle nudge, in place of 12 (two a run); plays only once the file exists
+  // D-252: the tier-6 auto missiles (once ever, must-hear) and a cheer for Sifu's combo now and then (voice: audio lane)
+  90: ["Fine. Auto-targeting's on. The missiles aim themselves now. Try to keep up.", "좋아. 자동 조준 켰어. 이제 미사일이 알아서 노려. 따라오기나 해.", 2, 0, 1],
+  91: ["Nice one, Sifu!", "나이스, 사부님!", 2, 25, 0, "sifu"],
+  92: ["Nice kick, Sifu! Even I'm impressed.", "멋진 발차기예요, 사부님! 나도 감탄했어.", 2, 25, 0, "sifu"],
 };
-const CLASS_COOL = { hit: 9, hurt: 6, dodge: 10, warn: 8 }; // warn: telegraph warnings share 8 s (EV-S1 r1 talk-share measure, D-105)
+const CLASS_COOL = { hit: 9, hurt: 6, dodge: 10, warn: 8, sifu: 25 }; // warn: telegraph warnings share 8 s (EV-S1 r1 talk-share measure, D-105)
 // lines that must be heard: when something cuts them (or they arrive while another line plays) they wait their turn (D-50)
-export const MUST = new Set([1, 2, 5, 6, 7, 8, 14, 16, 17, 18, 22, 24, 25, 26, 27, 71, 72, 73, 74]); // D-105: 9, 10, 15, 21, 28, 76 may be dropped (talk share)
+export const MUST = new Set([1, 2, 5, 6, 7, 8, 14, 16, 17, 18, 22, 24, 25, 26, 27, 71, 72, 73, 74, 90]); // D-105: 9, 10, 15, 21, 28, 76 may be dropped (talk share)
 export const HEADLINE = new Set([6, 24, 25, 26, 27]); // D-118: head-down lines jump the reaction queue (r2: line 6 came 5.8 s after its head fell)
 export const level = (n) => (LINES[n] ? LINES[n][2] : 2);
 
