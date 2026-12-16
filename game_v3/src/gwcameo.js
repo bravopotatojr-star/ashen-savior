@@ -15,7 +15,7 @@ const HEROES = ["toro", "rel", "ronin", "ronin2", "ronin3", "doc"];
 const NAMES = HEROES.flatMap((c) => ["idle", "run", "startle", "atk"].map((s) => `gw_cm_${c}_${s}`))
   .concat(["gw_cm_sifu_idle", "gw_cm_sifu_land", "gw_cm_sifu_leap", "gw_cm_sifu_punch", "gw_cm_sifu_kick", "gw_cm_sifu_nose", "gw_cm_puff"]);
 // D-254: the young Sifu's pictures (image lane, assets/img/gw/young/); any one missing falls back to the old picture of that pose
-const YOUNG = ["idle", "step", "land", "leap", "flykick", "punch", "punch2", "spin", "kick", "nose"].map((s) => `gw_cm_sifu_${s}`);
+const YOUNG = ["idle", "idle2", "step", "land", "leap", "flykick", "punch", "punch2", "spinkick", "kick", "nose"].map((s) => `gw_cm_sifu_${s}`);
 const G = {};
 let loading = null;
 function loadOne(key, src) {
@@ -258,7 +258,7 @@ export function drawables(api, list) {
       if (s.state === "go") drawIm(g, pic("gw_cm_sifu_step", "gw_cm_sifu_idle"), x, y, false);
       else if (s.state === "crouch" || s.state === "land") drawIm(g, pic("gw_cm_sifu_land"), x, y, false);
       else if (s.state === "nose") drawIm(g, pic("gw_cm_sifu_nose", "gw_cm_sifu_idle"), x, y, false);
-      else drawIm(g, pic("gw_cm_sifu_idle"), x, y, s.state === "back", Math.floor(now / 1.4) % 2 ? -1 : 0); // ready stance, a slow bob
+      else { const two = G["y:gw_cm_sifu_idle2"] && Math.floor(now / 0.3) % 2; drawIm(g, two ? G["y:gw_cm_sifu_idle2"] : pic("gw_cm_sifu_idle"), x, y, s.state === "back", two || G["y:gw_cm_sifu_idle2"] ? 0 : Math.floor(now / 1.4) % 2 ? -1 : 0); } // D-254: a light two-frame bounce (old: a slow bob)
     } });
   }
 }
@@ -268,15 +268,15 @@ export function drawTop(g, api) {
   const s = S.sifu;
   if (s && ["leap", "punch", "spin", "fall"].includes(s.state)) {
     let im;
-    if (s.state === "leap") im = pic("gw_cm_sifu_flykick", "gw_cm_sifu_kick");
+    if (s.state === "leap") im = (api.ev.clock - s.t0) < 0.55 ? pic("gw_cm_sifu_leap") : pic("gw_cm_sifu_flykick", "gw_cm_sifu_kick"); // tucked jump, then the flying kick
     else if (s.state === "punch") im = s.n % 2 ? pic("gw_cm_sifu_punch2", "gw_cm_sifu_punch") : pic("gw_cm_sifu_punch");
-    else if (s.state === "spin") im = pic("gw_cm_sifu_spin", "gw_cm_sifu_kick");
+    else if (s.state === "spin") im = pic("gw_cm_sifu_spinkick", "gw_cm_sifu_kick");
     else im = pic("gw_cm_sifu_leap");
     if (im) {
       g.save();
       const cx = Math.round(s.sx), cy = Math.round(s.sy - im.height / 2);
       if (s.state === "fall") { g.translate(cx, cy); g.rotate(-0.4); g.translate(-cx, -cy); }
-      if (s.state === "spin" && !G["y:gw_cm_sifu_spin"]) { g.translate(cx, cy); g.scale(Math.cos(api.ev.clock * 30) < 0 ? -1 : 1, 1); g.translate(-cx, -cy); } // a turn when no spin picture
+      if (s.state === "spin" && !G["y:gw_cm_sifu_spinkick"]) { g.translate(cx, cy); g.scale(Math.cos(api.ev.clock * 30) < 0 ? -1 : 1, 1); g.translate(-cx, -cy); } // a turn when no spin picture
       g.drawImage(im, Math.round(s.sx - im.width / 2), Math.round(s.sy - im.height + 2));
       g.restore();
     }
