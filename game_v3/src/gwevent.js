@@ -28,9 +28,10 @@ const SNDS = [
   // final sounds (AU-DS death, AU-MS fire/missiles, EV-WA victory + reward)
   ...["gw_stun", "gw_head_crack", "gw_roar_death", "gw_ash_rise", "gw_body_fall", "gw_stone_scrape", "gw_stone_scrape_2", "gw_stone_scrape_3",
     "gw_crowd_cheer", "gw_reward_sting", "cheol_swallow", "summon_circle", "summon_pop", "gw_fire_inhale", "gw_firebreath_start",
-    "gw_firebreath_roar", "gw_sizzle", "gw_fireball_launch", "gw_pod_launch", "gw_cm_impact"].map((n) => ["sfx", n]),
+    "gw_firebreath_roar", "gw_sizzle", "gw_fireball_launch", "gw_pod_launch", "gw_cm_impact", "gw_hero_bighit"].map((n) => ["sfx", n]),
   ...["gw_hero_shout", "gw_hero_shout_alt", ...SOOT.FILES, "gw_sm_eolssigu", "gw_sm_scream_a", "gw_sm_scream_b", "gw_sj_fire_a", "gw_sj_fire_b",
-    "gw_cm_toro", "gw_cm_rel", "gw_cm_ronin", "gw_cm_doc", "gw_cm_sifu_kiai", "gw_cm_sifu_hah"].map((n) => ["voice", n]), // Soot (EV-SA), people (EV-WA), cameos (EV-CM)
+    "gw_cm_toro", "gw_cm_rel", "gw_cm_ronin", "gw_cm_doc", "gw_cm_toro_atk", "gw_cm_rel_atk", "gw_cm_ronin_atk", "gw_cm_doc_atk"].map((n) => ["voice", n]),
+  ...["gw_cm_sifu_kiai", "gw_cm_sifu_hah", "gw_cm_sifu_hit1", "gw_cm_sifu_hit2", "gw_cm_sifu_hit3", "gw_cm_sifu_nose"].map((n) => ["voice/young", n]), // D-254/D-255: the young Sifu's shouts // Soot (EV-SA), people (EV-WA), cameos (EV-CM)
 ];
 const IM = {}, BUF = {};
 let imgP = null, sndP = null, imgReady = false, sndReady = false;
@@ -520,6 +521,7 @@ const cameoApi = {
   get ev() { return ev; }, play: (n, v, r) => snd(n, v, r), voiceGain: VOICE_GAIN, toSx: (x) => toSx(x), toSy: (y) => toSy(y),
   bubble: (t, x, y, d) => bubble(t, x, y + Math.round(ev.cam), d), headPos: (i) => headPos(ev.heads[i], i),
   aliveHead: () => { const i = [1, 0, 2].find((j) => !ev.heads[j].down); return i == null ? null : i; },
+  alive: () => [0, 1, 2].filter((j) => !ev.heads[j].down), // D-258: helpers pick a free head
   quiet: () => ev.clock > vo.until + 0.3 && ev.clock > vo.subUntil - 0.5,
   // D-252: Sifu helps - the tier, his blows (through hurtHead, x the tier multiplier) and the stun on his last blow (shared rules)
   tier: () => ev.attempt || 1, atkMul: () => ev.atkMul || 1,
